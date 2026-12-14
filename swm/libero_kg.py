@@ -307,6 +307,88 @@ NEGATIVE_RESULTS = [
 ]
 
 
+def _k9d_recipe(description: str, scope: list, evidence: list) -> dict:
+    return {
+        "description": description,
+        "channel": "manual_prior",
+        "verification_status": "draft",
+        "scope": scope,
+        "evidence_refs": ["official-goal-2000 D12 audit", *evidence],
+        "active_by_default": False,
+    }
+
+
+K9D_CANDIDATE_RECIPES = {
+    "recipe:wine_rack_tilted_lay": _k9d_recipe(
+        "斜搁板酒架放置：RANSAC 拟合 15°–55° 倾斜搁板并提取下沿挡边 edge 与上坡向量 u；从下坡侧水平抓瓶颈，"
+        "抓起后转腕放躺，瓶底对准 edge + 0.045*u + (rb+0.003)*n + e_off*e，而非竖直插入窄槽",
+        ["sim:libero-pro/goal_task", "sim:libero-pro/goal_object", "sim:libero-pro/goal_lan"],
+        ["arXiv:2612.08663v1", "external_code_audit:K9D-v2 vrack.py"],
+    ),
+    "recipe:knob_wrist_close_look_verify": _k9d_recipe(
+        "灶台旋钮：腕部相机近看完整握把（固定相机只见尖端），捏紧后旋转 1.3 rad 压过接触滞后，松手复查握把转角 >0.55 rad，"
+        "不足则加深 4 mm 重捏；距底座 <0.32 m 时手腕倾斜 35° 防肘部卡死",
+        ["sim:libero-pro/goal_swap"],
+        ["arXiv:2612.08663v1", "external_code_audit:K9D-v2 vfixtures.py"],
+    ),
+    "recipe:box_face_aligned_pinch": _k9d_recipe(
+        "方盒沿面捏取：对轮廓填充率 ≥70% 的盒状物体（牛奶盒、奶酪盒），捏取偏航限制在两个表面法向 ±20° 内，"
+        "避免对角/棱角捏取导致挤压旋转滑脱",
+        ["sim:libero-pro/goal_task", "sim:libero-pro/goal_swap"],
+        ["arXiv:2612.08663v1", "external_code_audit:K9D-v2 FIX_LOG #7"],
+    ),
+    "recipe:slant_carry_clearance": _k9d_recipe(
+        "无遮挡斜向搬运：当夹持物悬挂高度与下方障碍物满足净空时，将垂直抬升与水平移动合并为单段斜线轨迹，"
+        "仅在必要时直抬；外部报告每次搬运平均节省约 8 控制步，可缓解 Swap 步数触顶",
+        ["sim:libero-pro/goal_swap", "sim:libero-pro/goal_task"],
+        ["arXiv:2612.08663v1", "external_code_audit:K9D-v2 FIX_LOG #6"],
+    ),
+    "recipe:rim_plate_hang_and_land_comp": _k9d_recipe(
+        "盘沿捏持悬挂建模与落点补偿：盘沿捏取时盘子自然下垂约 40°（低于指尖约 8.6 cm），高位放置需按下垂模型规划；"
+        "碗沿捏持放碗时手部向目标内收 0.7*(grip_offset - 4.1cm)（上限 2 cm）补偿扶正回弹",
+        ["sim:libero-pro/goal_task", "sim:libero-pro/goal_object"],
+        ["arXiv:2612.08663v1", "external_code_audit:K9D-v2 FIX_LOG #26,#32"],
+    ),
+    "recipe:last_steps_low_drop": _k9d_recipe(
+        "末段步数兜底释放：回合仅剩最后 8 步且夹持物已在目标 XY 3 cm 内时直接松爪，避免慢速下降耗尽步数",
+        ["sim:libero-pro/goal_task", "sim:libero-pro/goal_swap"],
+        ["arXiv:2612.08663v1", "external_code_audit:K9D-v2 FIX_LOG #13"],
+    ),
+}
+
+K9D_CANDIDATE_STRATEGIES = {
+    "strat:point_patch_reground_swap": {
+        "description": "Swap 布局 3D 点块滑窗重定位：以首帧物体点块（形状+Lab 颜色）在 ±8 cm、2 cm 网格滑窗匹配，"
+                       "原地拟合 <0.7 时扩至 ±22 cm 且要求远匹配提升 >0.10；平分取最小位移，小零件联合周围上下文点匹配",
+        "category": "perception_noise",
+        "channel": "manual_prior",
+        "verification_status": "draft",
+        "scope": ["sim:libero-pro/goal_swap"],
+        "evidence_refs": ["arXiv:2612.08663v1", "external_code_audit:K9D-v2 vground.py / FIX_LOG #38"],
+        "active_by_default": False,
+    },
+    "strat:long_wrist_turn_reach": {
+        "description": "远距放置腕限位绕行：当放置朝向会超出腕部关节限位（如 3.6 rad > 2.55 rad）时，在抓取点附近分三步反向整周转动，"
+                       "以相同末端朝向避开远侧臂展死区",
+        "category": "scope",
+        "channel": "manual_prior",
+        "verification_status": "draft",
+        "scope": ["sim:libero-pro/goal_swap", "sim:libero-pro/goal_task"],
+        "evidence_refs": ["arXiv:2612.08663v1", "external_code_audit:K9D-v2 FIX_LOG #41"],
+        "active_by_default": False,
+    },
+    "strat:paired_general_fix_only": {
+        "description": "通用修复配对准入门：任何技能修复不得针对特定任务/种子特判，须在开发种子上配对 A/B 测试且增益大于损失方可保留"
+                       "（K9D 44 项修复保留 22、回滚 22，与本项目 §18.28 纪律一致）",
+        "category": "world_gap",
+        "channel": "manual_prior",
+        "verification_status": "heldout_verified",
+        "scope": ["methodology:evaluation"],
+        "evidence_refs": ["DESIGN §18.28", "arXiv:2612.08663v1", "external_code_audit:K9D-v2 FIX_LOG"],
+        "active_by_default": True,
+    },
+}
+
 KNOWLEDGE_CHANNELS = {
     "manual_prior": {
         "name": "通道一：人类显式知识（自顶向下）",
@@ -459,24 +541,7 @@ def _build_layers(predicates: dict, rules: List[dict]) -> dict:
         },
         "contracts": {
             "skill_recipes": typed_recipes,
-            "candidate_recipes": {
-                "recipe:wine_rack_tilted_lay": {
-                    "description": "斜搁板酒架放置：RANSAC 拟合 15°–55° 倾斜搁板，侧抓瓶颈后放躺，瓶底卡在下沿挡边（edge + 0.045*u + (rb+0.003)*n），而非竖直插入窄槽",
-                    "channel": "manual_prior",
-                    "verification_status": "draft",
-                    "scope": ["sim:libero-pro/goal_task", "sim:libero-pro/goal_object", "sim:libero-pro/goal_lan"],
-                    "evidence_refs": ["official-goal-2000 D12 audit", "external_code_audit:K9D-v2 vrack.py"],
-                    "active_by_default": False,
-                },
-                "recipe:knob_wrist_close_look_verify": {
-                    "description": "灶台旋钮：腕部相机近看完整握把，捏紧后旋转 1.3 rad 压过接触滞后，松手复查握把转角 >0.55 rad，不足则加深 4 mm 重捏",
-                    "channel": "manual_prior",
-                    "verification_status": "draft",
-                    "scope": ["sim:libero-pro/goal_swap"],
-                    "evidence_refs": ["official-goal-2000 swap turn_on 24/50", "external_code_audit:K9D-v2 vfixtures.py"],
-                    "active_by_default": False,
-                },
-            },
+            "candidate_recipes": K9D_CANDIDATE_RECIPES,
             "resource_invariants": [
                 "hand_free must be preserved when composing macros over pick_on/place_on",
                 "strict closure (closed_strict / device_off_strict) is required by LIBERO BDDL checkers",
@@ -487,6 +552,7 @@ def _build_layers(predicates: dict, rules: List[dict]) -> dict:
             "rules": typed_rules,
             "failure_modes": typed_diags,
             "negative_results": typed_negs,
+            "candidate_strategies": K9D_CANDIDATE_STRATEGIES,
         },
         "tasks_and_eval": {
             "goal_tasks": typed_tasks,

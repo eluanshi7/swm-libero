@@ -981,7 +981,7 @@
   },
   "candidate_recipes": {
    "recipe:wine_rack_tilted_lay": {
-    "description": "斜搁板酒架放置：RANSAC 拟合 15°–55° 倾斜搁板，侧抓瓶颈后放躺，瓶底卡在下沿挡边（edge + 0.045*u + (rb+0.003)*n），而非竖直插入窄槽",
+    "description": "斜搁板酒架放置：RANSAC 拟合 15°–55° 倾斜搁板并提取下沿挡边 edge 与上坡向量 u；从下坡侧水平抓瓶颈，抓起后转腕放躺，瓶底对准 edge + 0.045*u + (rb+0.003)*n + e_off*e，而非竖直插入窄槽",
     "channel": "manual_prior",
     "verification_status": "draft",
     "scope": [
@@ -991,20 +991,82 @@
     ],
     "evidence_refs": [
      "official-goal-2000 D12 audit",
+     "arXiv:2612.08663v1",
      "external_code_audit:K9D-v2 vrack.py"
     ],
     "active_by_default": false
    },
    "recipe:knob_wrist_close_look_verify": {
-    "description": "灶台旋钮：腕部相机近看完整握把，捏紧后旋转 1.3 rad 压过接触滞后，松手复查握把转角 >0.55 rad，不足则加深 4 mm 重捏",
+    "description": "灶台旋钮：腕部相机近看完整握把（固定相机只见尖端），捏紧后旋转 1.3 rad 压过接触滞后，松手复查握把转角 >0.55 rad，不足则加深 4 mm 重捏；距底座 <0.32 m 时手腕倾斜 35° 防肘部卡死",
     "channel": "manual_prior",
     "verification_status": "draft",
     "scope": [
      "sim:libero-pro/goal_swap"
     ],
     "evidence_refs": [
-     "official-goal-2000 swap turn_on 24/50",
+     "official-goal-2000 D12 audit",
+     "arXiv:2612.08663v1",
      "external_code_audit:K9D-v2 vfixtures.py"
+    ],
+    "active_by_default": false
+   },
+   "recipe:box_face_aligned_pinch": {
+    "description": "方盒沿面捏取：对轮廓填充率 ≥70% 的盒状物体（牛奶盒、奶酪盒），捏取偏航限制在两个表面法向 ±20° 内，避免对角/棱角捏取导致挤压旋转滑脱",
+    "channel": "manual_prior",
+    "verification_status": "draft",
+    "scope": [
+     "sim:libero-pro/goal_task",
+     "sim:libero-pro/goal_swap"
+    ],
+    "evidence_refs": [
+     "official-goal-2000 D12 audit",
+     "arXiv:2612.08663v1",
+     "external_code_audit:K9D-v2 FIX_LOG #7"
+    ],
+    "active_by_default": false
+   },
+   "recipe:slant_carry_clearance": {
+    "description": "无遮挡斜向搬运：当夹持物悬挂高度与下方障碍物满足净空时，将垂直抬升与水平移动合并为单段斜线轨迹，仅在必要时直抬；外部报告每次搬运平均节省约 8 控制步，可缓解 Swap 步数触顶",
+    "channel": "manual_prior",
+    "verification_status": "draft",
+    "scope": [
+     "sim:libero-pro/goal_swap",
+     "sim:libero-pro/goal_task"
+    ],
+    "evidence_refs": [
+     "official-goal-2000 D12 audit",
+     "arXiv:2612.08663v1",
+     "external_code_audit:K9D-v2 FIX_LOG #6"
+    ],
+    "active_by_default": false
+   },
+   "recipe:rim_plate_hang_and_land_comp": {
+    "description": "盘沿捏持悬挂建模与落点补偿：盘沿捏取时盘子自然下垂约 40°（低于指尖约 8.6 cm），高位放置需按下垂模型规划；碗沿捏持放碗时手部向目标内收 0.7*(grip_offset - 4.1cm)（上限 2 cm）补偿扶正回弹",
+    "channel": "manual_prior",
+    "verification_status": "draft",
+    "scope": [
+     "sim:libero-pro/goal_task",
+     "sim:libero-pro/goal_object"
+    ],
+    "evidence_refs": [
+     "official-goal-2000 D12 audit",
+     "arXiv:2612.08663v1",
+     "external_code_audit:K9D-v2 FIX_LOG #26,#32"
+    ],
+    "active_by_default": false
+   },
+   "recipe:last_steps_low_drop": {
+    "description": "末段步数兜底释放：回合仅剩最后 8 步且夹持物已在目标 XY 3 cm 内时直接松爪，避免慢速下降耗尽步数",
+    "channel": "manual_prior",
+    "verification_status": "draft",
+    "scope": [
+     "sim:libero-pro/goal_task",
+     "sim:libero-pro/goal_swap"
+    ],
+    "evidence_refs": [
+     "official-goal-2000 D12 audit",
+     "arXiv:2612.08663v1",
+     "external_code_audit:K9D-v2 FIX_LOG #13"
     ],
     "active_by_default": false
    }
@@ -1564,6 +1626,52 @@
     "evidence_refs": [
      "5×SAM3 + 12 worker 顶满 48 GB 触发 EGL/cuDNN 崩溃；3×SAM3 + 12–14 worker（约 38 GB）稳定"
     ]
+   }
+  },
+  "candidate_strategies": {
+   "strat:point_patch_reground_swap": {
+    "description": "Swap 布局 3D 点块滑窗重定位：以首帧物体点块（形状+Lab 颜色）在 ±8 cm、2 cm 网格滑窗匹配，原地拟合 <0.7 时扩至 ±22 cm 且要求远匹配提升 >0.10；平分取最小位移，小零件联合周围上下文点匹配",
+    "category": "perception_noise",
+    "channel": "manual_prior",
+    "verification_status": "draft",
+    "scope": [
+     "sim:libero-pro/goal_swap"
+    ],
+    "evidence_refs": [
+     "arXiv:2612.08663v1",
+     "external_code_audit:K9D-v2 vground.py / FIX_LOG #38"
+    ],
+    "active_by_default": false
+   },
+   "strat:long_wrist_turn_reach": {
+    "description": "远距放置腕限位绕行：当放置朝向会超出腕部关节限位（如 3.6 rad > 2.55 rad）时，在抓取点附近分三步反向整周转动，以相同末端朝向避开远侧臂展死区",
+    "category": "scope",
+    "channel": "manual_prior",
+    "verification_status": "draft",
+    "scope": [
+     "sim:libero-pro/goal_swap",
+     "sim:libero-pro/goal_task"
+    ],
+    "evidence_refs": [
+     "arXiv:2612.08663v1",
+     "external_code_audit:K9D-v2 FIX_LOG #41"
+    ],
+    "active_by_default": false
+   },
+   "strat:paired_general_fix_only": {
+    "description": "通用修复配对准入门：任何技能修复不得针对特定任务/种子特判，须在开发种子上配对 A/B 测试且增益大于损失方可保留（K9D 44 项修复保留 22、回滚 22，与本项目 §18.28 纪律一致）",
+    "category": "world_gap",
+    "channel": "manual_prior",
+    "verification_status": "heldout_verified",
+    "scope": [
+     "methodology:evaluation"
+    ],
+    "evidence_refs": [
+     "DESIGN §18.28",
+     "arXiv:2612.08663v1",
+     "external_code_audit:K9D-v2 FIX_LOG"
+    ],
+    "active_by_default": true
    }
   }
  },

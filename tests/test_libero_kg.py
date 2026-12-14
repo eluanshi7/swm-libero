@@ -78,6 +78,19 @@ class LiberoKgTest(unittest.TestCase):
         run = self.kg["tasks_and_eval"]["evaluation_runs"]["eval:libero-pro-goal-official-2000-20261214"]
         self.assertEqual(run["fallback_episodes"], 33)
 
+    def test_k9d_external_candidates_are_draft_only(self):
+        cands = self.kg["contracts"]["candidate_recipes"]
+        self.assertGreaterEqual(len(cands), 6)
+        for cid, rec in cands.items():
+            self.assertEqual(rec["verification_status"], "draft", cid)
+            self.assertEqual(rec["channel"], "manual_prior", cid)
+            self.assertFalse(rec["active_by_default"], cid)
+            self.assertNotIn(cid.split(":", 1)[1], self.kg["skill_recipes"])
+        strats = self.kg["causal_and_diagnosis"]["candidate_strategies"]
+        for sid in ("strat:point_patch_reground_swap", "strat:long_wrist_turn_reach"):
+            self.assertEqual(strats[sid]["verification_status"], "draft", sid)
+            self.assertFalse(strats[sid]["active_by_default"], sid)
+
 
 if __name__ == "__main__":
     unittest.main()
