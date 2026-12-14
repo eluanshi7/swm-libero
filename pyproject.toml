@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "swm-libero"
+version = "0.1.0"
+description = "Symbolic World Models for Robot Manipulation: hierarchical neuro-symbolic planning, three-valued contract gates, and offline knowledge distillation on LIBERO / LIBERO-Pro."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "SymbolicWorldModel Contributors" }]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+]
+
+[project.optional-dependencies]
+planning = ["unified-planning[fast-downward]"]
+libero = ["mujoco==2.3.7", "robosuite==1.4.1", "Pillow>=9.0", "imageio>=2.25", "opencv-python>=4.7"]
+dev = ["pytest>=7.0"]
+
+[tool.setuptools.packages.find]
+include = ["swm*"]
+
+[tool.setuptools.package-data]
+swm = ["**/*.json"]

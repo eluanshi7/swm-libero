@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SWM 可视化：状态图 · 动态图 · 转移系统 · 必要性 · 偏序</title>
+<style>
+.viz-root{color-scheme:light;
+  --page:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;
+  --border:rgba(11,11,11,.10);--blue:#2a78d6;--orange:#eb6834;--aqua:#1baf7a;--violet:#6250d6;
+  --good:#0ca30c;--warn:#fab219;--serious:#ec835a;--crit:#d03b3b;--goodtext:#006300;
+  --wash:rgba(42,120,214,.08);--critwash:rgba(208,59,59,.10);--goodwash:rgba(12,163,12,.10)}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;
+  --page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;
+  --border:rgba(255,255,255,.10);--blue:#3987e5;--orange:#d95926;--aqua:#199e70;--violet:#9085e9;--goodtext:#0ca30c;
+  --wash:rgba(57,135,229,.14);--critwash:rgba(208,59,59,.18);--goodwash:rgba(12,163,12,.16)}}
+:root[data-theme="dark"] .viz-root{color-scheme:dark;
+  --page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;
+  --border:rgba(255,255,255,.10);--blue:#3987e5;--orange:#d95926;--aqua:#199e70;--violet:#9085e9;--goodtext:#0ca30c;
+  --wash:rgba(57,135,229,.14);--critwash:rgba(208,59,59,.18);--goodwash:rgba(12,163,12,.16)}
+*{box-sizing:border-box}
+body{margin:0}
+.viz-root{font:14px/1.6 system-ui,-apple-system,"PingFang SC","Segoe UI",sans-serif;background:var(--page);color:var(--ink);min-height:100vh}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 24px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:10}
+header h1{font-size:17px;margin:0;font-weight:650}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button,.btn{font:inherit;font-size:13px;border:1px solid var(--border);background:var(--surface);color:var(--ink2);padding:4px 12px;border-radius:999px;cursor:pointer}
+.seg button:hover,.btn:hover{background:var(--wash)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.spacer{flex:1}
+nav.tabs{display:flex;gap:2px;padding:0 24px;border-bottom:1px solid var(--border);background:var(--surface);overflow-x:auto}
+nav.tabs button{font:inherit;border:0;background:none;color:var(--ink2);padding:10px 14px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px 24px 40px}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+main.wide{grid-template-columns:1fr} main.wide aside{display:none}
+.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1100px){.split{grid-template-columns:1fr}}
+.pane{border:1px solid var(--grid);border-radius:8px;padding:10px 12px;min-width:0;overflow-x:auto}
+.pane-h{font-size:14px;margin:0 0 6px}
+.split>.pane:last-child{position:sticky;top:112px}
+@media(max-width:1100px){.split>.pane:last-child{position:static}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px}
+.stage{overflow:auto;min-height:420px}
+.side h3{font-size:14px;margin:0 0 8px}
+.muted{color:var(--muted)} .ink2{color:var(--ink2)}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin:0 0 8px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:22px;height:0;border-top:2px solid var(--ink2)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--border);white-space:nowrap}
+.st-necessary{color:var(--goodtext);border-color:var(--good);background:var(--goodwash)}
+.st-candidate{color:var(--ink);border-color:var(--warn)}
+.st-static{color:var(--ink2);border-color:var(--axis)}
+.st-eliminated{color:var(--muted);text-decoration:line-through}
+.st-declared{color:var(--ink);border-color:var(--ink2)}
+.st-assumed{color:var(--ink);border-color:var(--warn);border-style:dashed}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--grid);padding:5px 8px;text-align:left;vertical-align:top;font-size:13px}
+th{color:var(--ink2);font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:3px;background:var(--grid);overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:3px}
+.rule{margin-bottom:14px}
+.rule h4{margin:0 0 6px;font-size:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+ul.lessons{margin:6px 0 0;padding-left:20px} ul.lessons li{margin:4px 0}
+.layers td:first-child{white-space:nowrap;font-weight:600}
+svg text{font-family:system-ui,-apple-system,"PingFang SC",sans-serif;fill:var(--ink)}
+svg .lbl{font-size:11px;fill:var(--ink2)}
+svg .hit{cursor:pointer}
+#tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--border);box-shadow:0 4px 18px rgba(0,0,0,.12);border-radius:8px;padding:8px 10px;font-size:12.5px;max-width:420px;display:none;z-index:50}
+input[type=range]{width:260px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}
+.atoms{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.note{font-size:12.5px;color:var(--ink2);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <h1>SWM 可视化</h1>
+  <div class="seg" id="cases" role="group" aria-label="用例"></div>
+  <div class="spacer"></div>
+  <button class="btn" id="theme" title="切换深浅色">◐ 主题</button>
+</header>
+<nav class="tabs" id="tabs" role="tablist"></nav>
+<main>
+  <section class="card stage" id="stage"></section>
+  <aside class="card side" id="side"></aside>
+</main>
+<div id="tip" role="tooltip"></div>
+</div>
+<script>
+const DATA = /*__DATA__*/null;
+const TABS = [["overview","概览"],["trace","状态图 ⇄ 动态图"],["ts","转移系统"],["rules","规则与必要性"],["pop","偏序图"],["kb","知识库"]];
+const S = {kbTerm:false, kbThreat:false, kbSize:"12", kbRate:0.05, kbMethod:"robust", case:0, tab:"overview", demo:0, step:0, snap:-1, popAll:false, tsSel:null, staticSrc:null, hideStatic:false};
+const $ = s => document.querySelector(s);
+const NS = "http://www.w3.org/2000/svg";
+const C = () => DATA.cases[S.case];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fa = a => a[0] === "not" ? "¬" + fa(a.slice(1)) : a.length === 1 ? a[0] : `${a[0]}(${a.slice(1).join(", ")})`;
+const fact = (a, args) => `${a}(${args.join(", ")})`;
+const regKind = name => { const r = (C().registry||[]).find(p => p.name === name); return r ? r.kind : "primary"; };
+const isStatic = a => regKind(a[0]) === "static";
+
+function el(tag, attrs = {}, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function svgRoot(w, h) {
+  const s = el("svg", {width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img"});
+  const defs = el("defs", {}, s);
+  for (const [id, col] of [["ink","var(--ink2)"],["muted","var(--muted)"],["blue","var(--blue)"],["orange","var(--orange)"],["good","var(--good)"],["crit","var(--crit)"],["serious","var(--serious)"],["violet","var(--violet)"]]) {
+    const m = el("marker", {id: "m-" + id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 10, markerHeight: 10, markerUnits: "userSpaceOnUse", orient: "auto-start-reverse"}, defs);
+    el("path", {d: "M0,0 L10,5 L0,10 z", fill: col}, m);
+  }
+  return s;
+}
+const tip = $("#tip");
+function hover(node, html) {
+  node.addEventListener("mousemove", e => { tip.innerHTML = typeof html === "function" ? html() : html; tip.style.display = "block";
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - 440) + "px"; tip.style.top = (e.clientY + 14) + "px"; });
+  node.addEventListener("mouseleave", () => tip.style.display = "none");
+}
+function chipHTML(text, cls = "") { return `<span class="chip ${cls}">${esc(text)}</span>`; }
+const STATUS = {necessary: ["✓ 必要（干预确认）", "st-necessary"], candidate: ["◐ 候选（仅观察·上界）", "st-candidate"],
+                static: ["▣ 静态先验", "st-static"], eliminated: ["✕ 已剔除", "st-eliminated"],
+                declared: ["■ 声明（技能卡 / 常识）", "st-declared"], assumed: ["◇ 假设（为闭合所设，冲突时先改）", "st-assumed"],
+                intervened: ["✓ 自修复学到（干预 + 复现）", "st-necessary"], learned: ["✓ 数据学到", "st-necessary"]};
+
+// ------------------------------------------------------------------ header / tabs
+function renderHeader() {
+  const cs = $("#cases"); cs.innerHTML = "";
+  DATA.cases.forEach((c, i) => { const b = document.createElement("button"); b.textContent = c.title;
+    b.setAttribute("aria-pressed", i === S.case); b.onclick = () => { S.case = i; S.demo = 0; S.step = 0; S.snap = -1; S.tsSel = null; S.staticSrc = null; render(); }; cs.appendChild(b); });
+  const tb = $("#tabs"); tb.innerHTML = "";
+  TABS.forEach(([id, name]) => { const b = document.createElement("button"); b.textContent = name; b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", S.tab === id); b.onclick = () => { S.tab = id; render(); }; tb.appendChild(b); });
+}
+$("#theme").onclick = () => { const r = document.documentElement; const dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.dataset.theme = dark ? "light" : "dark"; };
+
+function readHash() {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const ci = DATA.cases.findIndex(c => c.id === h.get("case")); if (ci >= 0) S.case = ci;
+  const tab = {static: "trace", dynamic: "trace"}[h.get("tab")] || h.get("tab");
+  if (TABS.some(([id]) => id === tab)) S.tab = tab;
+  if (h.has("demo")) S.demo = +h.get("demo") || 0;
+  if (h.has("step")) S.step = +h.get("step") || 0;
+  if (h.has("snap")) S.snap = +h.get("snap");
+  if (h.has("sel")) S.tsSel = +h.get("sel");
+  if (h.get("theme")) document.documentElement.dataset.theme = h.get("theme");
+}
+function render() {
+  const hs = new URLSearchParams({case: C().id, tab: S.tab});
+  if (S.tab === "trace" && !S.staticSrc) { hs.set("demo", S.demo); hs.set("step", S.step); }
+  document.querySelector("main").classList.toggle("wide", S.tab === "trace");
+  history.replaceState(null, "", "#" + hs.toString());
+  renderHeader();
+  tip.style.display = "none";
+  ({overview: vOverview, trace: vTrace, ts: vTS, rules: vRules, pop: vPOP, kb: vKB})[S.tab]();
+}
+
+// ------------------------------------------------------------------ overview
+function vOverview() {
+  const c = C(), st = c.ts.stats;
+  $("#stage").innerHTML = `<h2 style="margin:0 0 4px;font-size:18px">${esc(c.title)}</h2>
+  <p class="ink2" style="margin:0 0 10px">${esc(c.summary)}</p>
+  <p><b>目标：</b>${c.goal.map(g => `<code>${esc(fa(g))}</code>`).join(" ∧ ")}</p>
+  <h3 style="font-size:15px;margin:16px 0 4px">这个用例要看什么</h3>
+  <ul class="lessons">${c.lessons.map(l => `<li>${esc(l)}</li>`).join("")}</ul>
+  <h3 style="font-size:15px;margin:18px 0 6px">四层模型（DESIGN §3）</h3>
+  <table class="layers"><tr><th>层</th><th>是什么</th><th>在哪个标签页看</th></tr>
+  <tr><td>L1 状态图</td><td>某一时刻的世界：对象为节点，谓词为边/标签</td><td>状态图 ⇄ 动态图（右屏）</td></tr>
+  <tr><td>trace</td><td>一条演示：动作的执行顺序（一条可行路径）</td><td>状态图 ⇄ 动态图（左屏）</td></tr>
+  <tr><td>L2 规则</td><td>从数据归纳的 Pre / Eff：交集求前提上界，差分求效果，干预裁决必要性</td><td>规则与必要性</td></tr>
+  <tr><td>L3 转移系统</td><td>由规则按需展开的 LTS；叠加观察数据区分已验证 / 未验证；可恢复区域</td><td>转移系统</td></tr>
+  <tr><td>L4 偏序图</td><td>因果链接 + 威胁消解得到的必要顺序；其余先后是偶然的</td><td>偏序图</td></tr>
+  <tr><td>知识库</td><td>多条演示合并：算子级因果图（跨任务复用）+ 感知噪声下的鲁棒归纳</td><td>知识库（“迷你知识库”用例）</td></tr></table>`;
+  $("#side").innerHTML = `<h3>数字</h3><div class="kv">
+   <span class="ink2">演示条数</span><span>${c.demos.length}</span>
+   <span class="ink2">归纳的规则变体</span><span>${c.rule_snapshots[c.rule_snapshots.length - 1].rules.length}</span>
+   <span class="ink2">转移系统状态</span><span>${st.states}</span>
+   <span class="ink2">转移边</span><span>${st.edges}（已验证 ${st.verified}，未验证 ${st.unverified}）</span>
+   <span class="ink2">可恢复 / 死局</span><span>${st.recoverable} / ${st.dead}</span>
+   <span class="ink2">失败尝试（干预）</span><span>${st.failed_attempts}</span></div>
+   <p class="note">对象：${c.objects.map(o => `<code>${esc(o.id)}</code><span class="muted">:${esc(o.type)}</span>`).join("、")}</p>`;
+}
+
+// ------------------------------------------------------------------ state graph ⇄ trace (split view)
+function stateAt() {
+  const c = C();
+  if (S.staticSrc) return {atoms: S.staticSrc.atoms, prev: null, title: S.staticSrc.title};
+  const d = c.demos[S.demo]; const k = Math.min(S.step, d.states.length - 1);
+  return {atoms: d.states[k], prev: k > 0 ? d.states[k - 1] : null, title: `${d.label} · S${k}`, d, k};
+}
+function div(cls, parent, html) { const e = document.createElement("div"); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; if (parent) parent.appendChild(e); return e; }
+
+function vTrace() {
+  const c = C(), cur = stateAt();
+  const stage = $("#stage"); stage.innerHTML = "";
+  const bar = div("toolbar", stage);
+  if (S.staticSrc) {
+    bar.innerHTML = `<span>右屏正在显示 <b>${esc(cur.title)}</b></span>`;
+    const back = document.createElement("button"); back.className = "btn"; back.textContent = "← 回到演示"; back.onclick = () => { S.staticSrc = null; render(); }; bar.appendChild(back);
+  } else {
+    const sel = document.createElement("select"); sel.className = "btn"; sel.setAttribute("aria-label", "演示");
+    c.demos.forEach((d, i) => { const o = document.createElement("option"); o.value = i; o.textContent = d.label; if (i === S.demo) o.selected = true; sel.appendChild(o); });
+    sel.onchange = () => { S.demo = +sel.value; S.step = 0; render(); };
+    const d = c.demos[S.demo];
+    const rng = document.createElement("input"); rng.type = "range"; rng.min = 0; rng.max = d.states.length - 1; rng.value = cur.k;
+    rng.setAttribute("aria-label", "步骤"); rng.oninput = () => { S.step = +rng.value; render(); };
+    const prev = document.createElement("button"); prev.className = "btn"; prev.textContent = "◀"; prev.title = "上一步（←）"; prev.onclick = () => stepBy(-1);
+    const next = document.createElement("button"); next.className = "btn"; next.textContent = "▶"; next.title = "下一步（→）"; next.onclick = () => stepBy(1);
+    const lab = document.createElement("span"); lab.innerHTML = `<b>S${cur.k}</b> / ${d.states.length - 1}`;
+    bar.append(sel, prev, rng, next, lab);
+  }
+  if (S.hsCase !== C().id) { S.hsCase = C().id; S.hideStatic = !!C().hide_static; }   // per-case default
+  const hs = document.createElement("label"); hs.className = "ink2"; hs.style.fontSize = "13px";
+  hs.innerHTML = `<input type="checkbox" ${S.hideStatic ? "checked" : ""}> 隐藏静态谓词`; hs.querySelector("input").onchange = e => { S.hideStatic = e.target.checked; render(); };
+  bar.appendChild(hs);
+  div("muted", bar, `<span style="font-size:12.5px">键盘：← → 切换步骤，↑ ↓ 切换演示</span>`);
+
+  const split = div("split", stage);
+  const left = div("pane", split), right = div("pane", split);
+  div("pane-h", left, `<b>动态图</b> <span class="muted">· 动作顺序（trace）</span>`);
+  drawDynamic(left);
+  div("note", left, "每条演示只是转移系统里的一条路径（一种线性化）；真正的顺序约束看“偏序图”。失败尝试（✕）若恰好只缺一个候选前提，就是一次干预 do(¬p)。");
+  div("pane-h", right, `<b>静态状态图</b> <span class="muted">· ${esc(cur.title)}</span>`);
+  const img = cur.d && cur.d.images && cur.d.images[cur.k];
+  if (img) div("", right, `<figure style="margin:4px 0 8px"><img src="${img}" alt="${esc(cur.title)} 仿真画面" style="width:100%;max-width:420px;border-radius:8px;border:1px solid var(--grid)"><figcaption class="muted" style="font-size:12px">LIBERO 仿真画面（agentview，按记录的 MuJoCo 状态回放渲染）</figcaption></figure>`);
+  else if (cur.d && cur.d.images_note) div("note", right, esc(cur.d.images_note));
+  drawStatic(right, cur);
+  div("", right, staticDetailsHTML(cur));
+}
+function stepBy(dx) {
+  const d = C().demos[S.demo]; S.staticSrc = null;
+  S.step = Math.max(0, Math.min(d.states.length - 1, S.step + dx)); render();
+}
+document.addEventListener("keydown", e => {
+  if (S.tab !== "trace" || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === "ArrowRight") { stepBy(1); e.preventDefault(); }
+  else if (e.key === "ArrowLeft") { stepBy(-1); e.preventDefault(); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const n = C().demos.length; S.demo = (S.demo + (e.key === "ArrowDown" ? 1 : n - 1)) % n; S.step = 0; S.staticSrc = null; render(); e.preventDefault();
+  }
+});
+
+function drawStatic(host, cur) {
+  const c = C();
+  const lg = div("legend", host);
+  lg.innerHTML = `<span><i class="sw" style="border-color:var(--blue)"></i>基本谓词</span>
+   <span><i class="sw" style="border-color:var(--axis)"></i>静态谓词</span>
+   <span><i class="sw" style="border-color:var(--good)"></i>＋ 本步新增</span>
+   <span><i class="sw" style="border-color:var(--crit);border-top-style:dashed"></i>− 本步删除</span>`;
+  const objs = c.objects.map(o => o.id);
+  const W = 720, H = 440, cx = W / 2, cy = H / 2 + 4, RX = 260, RY = 160;
+  const ring = ["robot"].concat(objs), pos = {};
+  ring.forEach((o, i) => { const t = -Math.PI / 2 + 2 * Math.PI * i / ring.length; pos[o] = {x: cx + RX * Math.cos(t), y: cy + RY * Math.sin(t) - 10}; });
+  const now = new Set(cur.atoms.map(a => JSON.stringify(a)));
+  const before = cur.prev ? new Set(cur.prev.map(a => JSON.stringify(a))) : null;
+  let all = cur.atoms.slice();
+  if (before) cur.prev.forEach(a => { if (!now.has(JSON.stringify(a))) all.push(a); });
+  if (S.hideStatic) all = all.filter(a => !isStatic(a));
+  const status = a => { const k = JSON.stringify(a); if (!now.has(k)) return "del"; if (before && !before.has(k)) return "add"; return "same"; };
+  const svg = svgRoot(W, H); svg.setAttribute("width", "100%"); svg.removeAttribute("height"); svg.style.maxHeight = "520px"; host.appendChild(svg);
+  const gE = el("g", {}, svg), gN = el("g", {}, svg);
+  const edges = [], chips = {robot: []};
+  objs.forEach(o => chips[o] = []);
+  for (const a of all) {
+    if (a.length === 1) chips.robot.push(a);
+    else if (a.length === 2 && a[0] === "holding") edges.push({s: "robot", t: a[1], a});
+    else if (a.length === 2) (chips[a[1]] || (chips[a[1]] = [])).push(a);
+    else if (a.length === 3) edges.push({s: a[1], t: a[2], a});
+  }
+  const pairCount = {};
+  for (const e of edges) {
+    const p1 = pos[e.s], p2 = pos[e.t]; if (!p1 || !p2) continue;
+    const key = [e.s, e.t].sort().join("|"); const idx = pairCount[key] = (pairCount[key] || 0) + 1;
+    const st = status(e.a), stat = isStatic(e.a);
+    const col = st === "add" ? "var(--good)" : st === "del" ? "var(--crit)" : e.s === "robot" ? "var(--violet)" : stat ? "var(--axis)" : "var(--blue)";
+    const mk = st === "add" ? "good" : st === "del" ? "crit" : e.s === "robot" ? "violet" : stat ? "muted" : "blue";
+    const dx = p2.x - p1.x, dy = p2.y - p1.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const off = (idx - 1) * 26 + 14;
+    const clip = (u, v) => Math.min(Math.abs(u) > 1e-6 ? 50 / Math.abs(u) : 1e9, Math.abs(v) > 1e-6 ? 22 / Math.abs(v) : 1e9) + 4;
+    const cl = clip(ux, uy);
+    const sx = p1.x + ux * cl, sy = p1.y + uy * cl, tx = p2.x - ux * cl, ty = p2.y - uy * cl;
+    const mx = (sx + tx) / 2 - uy * off, my = (sy + ty) / 2 + ux * off;
+    const path = el("path", {d: `M${sx},${sy} Q${mx},${my} ${tx},${ty}`, fill: "none", stroke: col, "stroke-width": st === "same" ? 2 : 2.5,
+      "stroke-dasharray": st === "del" ? "6 4" : null, "marker-end": `url(#m-${mk})`, opacity: st === "del" ? 0.8 : 1}, gE);
+    const lx = 0.25 * sx + 0.5 * mx + 0.25 * tx, ly = 0.25 * sy + 0.5 * my + 0.25 * ty;
+    const prefix = st === "add" ? "＋ " : st === "del" ? "− " : "";
+    el("text", {x: lx, y: ly - 4, "text-anchor": "middle", class: "lbl", style: st !== "same" ? `fill:${col};font-weight:600` : null}, gE, prefix + e.a[0]);
+    hover(path, `<code>${esc(fa(e.a))}</code><br>${regKind(e.a[0])}${st === "add" ? " · 本步新增" : st === "del" ? " · 本步删除" : ""}`);
+  }
+  const nodes = [["robot", "机械臂", "robot"]].concat(c.objects.map(o => [o.id, o.id, o.type]));
+  for (const [id, name, type] of nodes) {
+    const p = pos[id]; const g = el("g", {}, gN);
+    const w = 96, h = 40;
+    el("rect", {x: p.x - w / 2, y: p.y - h / 2, width: w, height: h, rx: 10, fill: "var(--surface)", stroke: id === "robot" ? "var(--violet)" : "var(--ink2)", "stroke-width": 1.5}, g);
+    el("text", {x: p.x, y: p.y - 2, "text-anchor": "middle", style: "font-size:13px;font-weight:600"}, g, name);
+    el("text", {x: p.x, y: p.y + 13, "text-anchor": "middle", class: "lbl"}, g, ":" + type);
+    (chips[id] || []).forEach((a, i) => {
+      const st = status(a), stat = isStatic(a);
+      const col = st === "add" ? "var(--good)" : st === "del" ? "var(--crit)" : stat ? "var(--axis)" : "var(--blue)";
+      const txt = (st === "add" ? "＋" : st === "del" ? "−" : "") + a[0];
+      const cw = 10 + txt.length * 6.6, cy2 = p.y + h / 2 + 14 + i * 20;
+      el("rect", {x: p.x - cw / 2, y: cy2 - 9, width: cw, height: 17, rx: 8.5, fill: st === "add" ? "var(--goodwash)" : st === "del" ? "var(--critwash)" : "var(--surface)", stroke: col, "stroke-dasharray": st === "del" ? "3 2" : null}, g);
+      el("text", {x: p.x, y: cy2 + 4, "text-anchor": "middle", style: `font-size:11px;fill:${stat && st === "same" ? "var(--muted)" : "var(--ink)"}`}, g, txt);
+    });
+  }
+}
+function staticDetailsHTML(cur) {
+  let html = "";
+  if (cur.d && cur.k > 0) {
+    const s = cur.d.steps[cur.k - 1];
+    html += `<p style="margin:4px 0">由动作 <code>${esc(fact(s.action, s.args))}</code> 得到 ${s.success ? chipHTML("✓ 成功", "st-necessary") : chipHTML("✕ 失败：状态不变", "st-candidate")} ${s.exo ? chipHTML(s.exo_label || "S1 失败分支", "st-candidate") : ""} ${s.tag_full || s.tag ? chipHTML(s.tag_full || s.tag, "st-declared") : ""}</p>`;
+    const nowS = new Set(cur.atoms.map(a => JSON.stringify(a))), befS = new Set(cur.prev.map(a => JSON.stringify(a)));
+    const add = cur.atoms.filter(a => !befS.has(JSON.stringify(a))), del = cur.prev.filter(a => !nowS.has(JSON.stringify(a)));
+    html += `<div class="atoms"><span class="ink2" style="margin-right:4px">Δ</span>${add.map(a => chipHTML("＋ " + fa(a), "st-necessary")).join("")}${del.map(a => chipHTML("− " + fa(a), "st-eliminated")).join("")}${!add.length && !del.length ? '<span class="muted">无变化</span>' : ""}</div>`;
+  } else if (cur.d) {
+    html += `<p class="ink2" style="margin:4px 0">初始状态 S0</p>`;
+  }
+  const dyn = cur.atoms.filter(a => !isStatic(a)), sta = cur.atoms.filter(isStatic);
+  html += `<div class="atoms"><span class="ink2" style="margin-right:4px">基本（${dyn.length}）</span>${dyn.map(a => chipHTML(fa(a))).join("")}</div>
+  <div class="atoms"><span class="ink2" style="margin-right:4px">静态（${sta.length}）</span>${sta.map(a => chipHTML(fa(a), "st-static")).join("") || '<span class="muted">无</span>'}</div>`;
+  return html;
+}
+
+function drawDynamic(host) {
+  const c = C();
+  const lg = div("legend", host);
+  lg.innerHTML = `<span>○ 状态 S<sub>k</sub></span><span>▭ 动作，箭头 = 执行顺序</span>
+   <span style="color:var(--crit)">✕ 失败尝试</span><span style="color:var(--serious)">⤳ S1 失败分支 / 外部扰动</span><span style="color:var(--violet)">框上小字 = 这一步的用途（重试 / 干预 / 复现 / 重规划…）</span><span style="color:var(--blue)">● 当前步</span>`;
+  const BW = 116, GAP = 26, X0 = 24, LINE = 64, STEPW = BW + GAP + 24;
+  const avail = Math.max(360, host.clientWidth - 8);
+  const perLine = Math.max(2, Math.floor((avail - X0 - 28) / STEPW));
+  const lines = d => Math.max(1, Math.ceil(d.steps.length / perLine));
+  const rowH = d => 30 + lines(d) * LINE + (d.note ? 20 : 0);
+  const W = X0 + 28 + Math.min(perLine, Math.max(...c.demos.map(d => d.steps.length))) * STEPW + 8;
+  const H = c.demos.reduce((h, d) => h + rowH(d), 8);
+  const svg = svgRoot(W, H); host.appendChild(svg);
+  let top = 6;
+  c.demos.forEach((d, r) => {
+    const active = !S.staticSrc && r === S.demo;
+    const row = el("g", {opacity: active || S.staticSrc ? 1 : 0.55}, svg);
+    el("text", {x: X0 - 14, y: top + 16, style: `font-size:13px;font-weight:600;${active ? "fill:var(--blue)" : ""}`}, row, (active ? "▶ " : "") + d.label);
+    let x = X0, y = top + 30;
+    const stateDot = (k) => {
+      const cur = active && k === S.step;
+      const g = el("g", {class: "hit"}, row);
+      el("circle", {cx: x + 12, cy: y + 18, r: cur ? 13 : 12, fill: cur ? "var(--blue)" : "var(--surface)", stroke: cur ? "var(--blue)" : "var(--ink2)", "stroke-width": cur ? 2.5 : 1.5}, g);
+      el("text", {x: x + 12, y: y + 22, "text-anchor": "middle", style: `font-size:10.5px;${cur ? "fill:#fff;font-weight:700" : ""}`}, g, "S" + k);
+      g.onclick = () => { S.demo = r; S.step = k; S.staticSrc = null; render(); };
+      hover(g, () => `<b>${esc(d.label)} · S${k}</b><br>${d.states[k].filter(a => !isStatic(a)).map(a => `<code>${esc(fa(a))}</code>`).join(" ")}`);
+      x += 24;
+    };
+    stateDot(0);
+    d.steps.forEach((s, k) => {
+      if (k > 0 && k % perLine === 0) {
+        el("text", {x: x + 2, y: y + 22, class: "lbl"}, row, "↩");
+        x = X0; y += LINE; stateDot(k);
+      }
+      const cur = active && k === S.step - 1;
+      const col = cur ? "var(--blue)" : !s.success ? "var(--crit)" : s.exo ? "var(--serious)" : "var(--ink2)";
+      el("line", {x1: x + 2, y1: y + 18, x2: x + GAP / 2 - 2, y2: y + 18, stroke: "var(--ink2)", "stroke-width": 1.5, "marker-end": "url(#m-ink)"}, row);
+      x += GAP / 2;
+      const g = el("g", {class: "hit"}, row);
+      el("rect", {x, y, width: BW, height: 36, rx: 8, fill: !s.success ? "var(--critwash)" : cur ? "var(--wash)" : "var(--surface)", stroke: col, "stroke-width": cur ? 2.6 : 1.6, "stroke-dasharray": s.exo && !cur ? "5 3" : null}, g);
+      el("text", {x: x + BW / 2, y: y + 15, "text-anchor": "middle", style: "font-size:12px;font-weight:600"}, g, `${k + 1}. ${s.action}`);
+      el("text", {x: x + BW / 2, y: y + 29, "text-anchor": "middle", class: "lbl"}, g, (s.success ? "" : "✕ ") + "(" + s.args.join(", ") + ")" + (s.exo ? " ⤳" : ""));
+      if (s.tag) el("text", {x: x + BW / 2, y: y - 3, "text-anchor": "middle", class: "lbl", style: "font-size:10px;fill:var(--violet);font-weight:600"}, g, s.tag);
+      const pre = d.states[k], post = d.states[k + 1];
+      hover(g, () => dynTip(s, pre, post));
+      g.onclick = () => { S.demo = r; S.step = k + 1; S.staticSrc = null; render(); };
+      x += BW;
+      el("line", {x1: x + 2, y1: y + 18, x2: x + GAP / 2 - 2, y2: y + 18, stroke: "var(--ink2)", "stroke-width": 1.5, "marker-end": "url(#m-ink)"}, row);
+      x += GAP / 2;
+      stateDot(k + 1);
+    });
+    if (d.note) el("text", {x: X0, y: y + 54, class: "lbl"}, row, "注：" + d.note);
+    top += rowH(d);
+  });
+}
+function dynTip(s, pre, post) {
+  const A = new Set(pre.map(a => JSON.stringify(a))), B = new Set(post.map(a => JSON.stringify(a)));
+  const add = post.filter(a => !A.has(JSON.stringify(a))), del = pre.filter(a => !B.has(JSON.stringify(a)));
+  return `<b><code>${esc(fact(s.action, s.args))}</code></b> ${s.success ? "✓ 成功" : "✕ 失败（状态不变）"}${s.exo ? " · S1 失败分支" : ""}<br>` +
+    (add.length ? `＋ ${add.map(a => `<code>${esc(fa(a))}</code>`).join(" ")}<br>` : "") +
+    (del.length ? `− ${del.map(a => `<code>${esc(fa(a))}</code>`).join(" ")}` : "");
+}
+
+// ------------------------------------------------------------------ transition system
+function vTS() {
+  const c = C(), ts = c.ts; const stage = $("#stage"); stage.innerHTML = "";
+  const lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = `<span><i class="sw"></i>已验证（模型 ∩ 观察）</span><span><i class="sw" style="border-top-style:dashed;border-color:var(--muted)"></i>未验证（仅模型推出 → 主动探索目标）</span>
+  <span><i class="sw" style="border-color:var(--serious);border-top-style:dashed"></i>S1 失败分支</span><span><i class="sw" style="border-color:var(--orange);border-top-width:3px"></i>最短计划</span>
+  <span>◎ 目标状态</span><span style="color:var(--crit)">✕ 死局（可恢复区域外）</span><span style="color:var(--blue)">● 初始状态</span>`;
+  stage.appendChild(lg);
+  const cols = {};
+  ts.states.forEach(s => (cols[s.depth] = cols[s.depth] || []).push(s.id));
+  const preds = {}; ts.edges.forEach(e => (preds[e.dst] = preds[e.dst] || []).push(e.src));
+  const yOf = {}; const DX = 175, DY = 72, X0 = 50, Y0 = 40;
+  const depths = Object.keys(cols).map(Number).sort((a, b) => a - b);
+  let maxRows = 0;
+  for (const d of depths) {
+    const ids = cols[d];
+    if (d > 0) ids.sort((a, b) => bary(a) - bary(b));
+    ids.forEach((id, i) => yOf[id] = i);
+    maxRows = Math.max(maxRows, ids.length);
+  }
+  function bary(id) { const p = (preds[id] || []).filter(q => yOf[q] !== undefined); return p.length ? p.reduce((s, q) => s + yOf[q], 0) / p.length : 0; }
+  const pos = {};
+  for (const d of depths) { const ids = cols[d], off = (maxRows - ids.length) / 2; ids.forEach((id, i) => pos[id] = {x: X0 + d * DX, y: Y0 + (i + off) * DY}); }
+  const W = X0 + (depths.length - 1) * DX + 80, H = Y0 + maxRows * DY + 20;
+  const svg = svgRoot(W, H); stage.appendChild(svg);
+  const gE = el("g", {}, svg), gN = el("g", {}, svg);
+  const sel = S.tsSel;
+  const pairIdx = {};
+  ts.edges.forEach(e => {
+    const a = pos[e.src], b = pos[e.dst];
+    const key = e.src + ">" + e.dst; const k = pairIdx[key] = (pairIdx[key] || 0) + 1;
+    const back = b.x <= a.x;
+    const bend = (back ? 40 : 14) + (k - 1) * 12;
+    const mx = (a.x + b.x) / 2 + (back ? 0 : 0), my = (a.y + b.y) / 2 + (back ? bend : -bend * (a.y === b.y ? 1 : 0.4));
+    const col = e.plan ? "var(--orange)" : e.exo ? "var(--serious)" : e.cat === "verified" ? "var(--ink2)" : "var(--muted)";
+    const mk = e.plan ? "orange" : e.exo ? "serious" : e.cat === "verified" ? "ink" : "muted";
+    const dim = sel !== null && e.src !== sel && e.dst !== sel;
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+    const sx = a.x + dx / L * 15, sy = a.y + dy / L * 15, tx = b.x - dx / L * 17, ty = b.y - dy / L * 17;
+    const p = el("path", {d: `M${sx},${sy} Q${mx},${my} ${tx},${ty}`, fill: "none", stroke: col, "stroke-width": e.plan ? 3 : 1.5,
+      "stroke-dasharray": e.cat === "unverified" || e.exo ? "5 4" : null, "marker-end": `url(#m-${mk})`, opacity: dim ? 0.15 : 1}, gE);
+    const hit = el("path", {d: `M${sx},${sy} Q${mx},${my} ${tx},${ty}`, fill: "none", stroke: "transparent", "stroke-width": 10, class: "hit"}, gE);
+    hover(hit, `<code>${esc(fact(e.action, e.args))}</code><br>S${e.src} → S${e.dst} · ${e.cat === "verified" ? "已验证（数据中观察到）" : "未验证（模型推出，未观察）"}${e.exo ? " · S1 失败分支" : ""}${e.plan ? " · 计划步" : ""}`);
+    if (e.plan || (sel !== null && !dim)) el("text", {x: 0.25 * sx + 0.5 * mx + 0.25 * tx, y: 0.25 * sy + 0.5 * my + 0.25 * ty - 5, "text-anchor": "middle", class: "lbl", style: e.plan ? "fill:var(--orange);font-weight:600" : null}, gE, e.action + "(" + e.args.join(",") + ")");
+  });
+  ts.states.forEach(s => {
+    const p = pos[s.id]; const g = el("g", {class: "hit"}, gN);
+    const dead = !s.recoverable;
+    el("circle", {cx: p.x, cy: p.y, r: 14, fill: dead ? "var(--critwash)" : "var(--surface)", stroke: s.initial ? "var(--blue)" : dead ? "var(--crit)" : "var(--ink2)", "stroke-width": s.initial || sel === s.id ? 3 : 1.5}, g);
+    if (s.goal) el("circle", {cx: p.x, cy: p.y, r: 18, fill: "none", stroke: "var(--good)", "stroke-width": 2}, g);
+    el("text", {x: p.x, y: p.y + 4, "text-anchor": "middle", style: "font-size:10.5px;font-weight:600"}, g, dead ? "✕" : "S" + s.id);
+    if (dead) el("text", {x: p.x, y: p.y + 30, "text-anchor": "middle", class: "lbl", style: "fill:var(--crit)"}, g, "S" + s.id);
+    hover(g, () => `<b>S${s.id}</b>${s.initial ? " · 初始" : ""}${s.goal ? " · 目标" : ""}${dead ? " · 死局" : ""}<br>${s.atoms.filter(a => !isStatic(a)).map(a => `<code>${esc(fa(a))}</code>`).join(" ")}`);
+    g.onclick = () => { S.tsSel = S.tsSel === s.id ? null : s.id; render(); };
+  });
+  // side
+  const st = ts.stats; let html = `<h3>转移系统（模型图 ⊕ 观察）</h3><div class="kv">
+   <span class="ink2">状态 / 边</span><span>${st.states} / ${st.edges}</span>
+   <span class="ink2">已验证 / 未验证</span><span>${st.verified} / ${st.unverified}</span>
+   <span class="ink2">可恢复 / 死局</span><span>${st.recoverable} / ${st.dead}</span>
+   <span class="ink2">反例（观察⊄模型）</span><span>${ts.counterexamples.length}</span></div>
+   <p class="ink2" style="margin-top:8px">目标：${ts.goal.map(g => `<code>${esc(fa(g))}</code>`).join(" ∧ ")}</p>
+   <p class="ink2">最短计划：${ts.plan.map(i => `<code>${esc(fact(ts.edges[i].action, ts.edges[i].args))}</code>`).join(" → ") || "（无）"}</p>`;
+  if (sel !== null) {
+    const s = ts.states[sel];
+    html += `<hr style="border:0;border-top:1px solid var(--grid)"><h3>S${s.id} ${s.recoverable ? chipHTML("可恢复", "st-necessary") : chipHTML("✕ 死局", "st-candidate")}</h3>
+    <div class="atoms">${s.atoms.filter(a => !isStatic(a)).map(a => chipHTML(fa(a))).join("")}</div>
+    <p class="ink2" style="margin:8px 0 2px">可执行动作</p>${ts.edges.filter(e => e.src === sel).map(e => `<div><code>${esc(fact(e.action, e.args))}</code> → S${e.dst} <span class="muted">${e.cat === "verified" ? "已验证" : "未验证"}</span></div>`).join("") || '<span class="muted">无</span>'}
+    <p><button class="btn" id="toStatic">在静态状态图中查看</button></p>`;
+  }
+  html += `<p class="note">点击状态高亮其进出边；再次点击取消。死局 = 从该状态出发已无法到达目标（反向可达分析），执行中落入死局应主动报告，而不是盲目重试。</p>`;
+  $("#side").innerHTML = html;
+  const b = $("#toStatic"); if (b) b.onclick = () => { S.staticSrc = {atoms: ts.states[sel].atoms, title: `转移系统 · S${sel}`}; S.tab = "trace"; render(); };
+}
+
+// ------------------------------------------------------------------ rules & necessity
+function vRules() {
+  const c = C(); const snaps = c.rule_snapshots; const si = S.snap < 0 ? snaps.length - 1 : S.snap;
+  const stage = $("#stage"); stage.innerHTML = "";
+  const bar = document.createElement("div"); bar.className = "toolbar";
+  const seg = document.createElement("div"); seg.className = "seg";
+  snaps.forEach((s, i) => { const b = document.createElement("button"); b.textContent = s.label; b.setAttribute("aria-pressed", i === si); b.onclick = () => { S.snap = i; render(); }; seg.appendChild(b); });
+  bar.appendChild(seg); stage.appendChild(bar);
+  const lg = document.createElement("div"); lg.className = "legend";
+  const present = new Set(snaps[si].rules.flatMap(r => r.pre.map(p => p.status).concat(r.eliminated.length ? ["eliminated"] : [])));
+  lg.innerHTML = Object.entries(STATUS).filter(([k]) => present.has(k)).map(([, [t, cls]]) => chipHTML(t, cls)).join(" ");
+  stage.appendChild(lg);
+  const L = snaps[si].lint || [];
+  const KN = {arity: "元数不符", unknown_pred: "未注册谓词", self_contra: "前提自相矛盾", add_del: "同时增删", derived_eff: "派生谓词被当作效果",
+              noop_effect: "效果无变化", no_effect: "算子无效果", unproducible: "前提从未被产生"};
+  div("note", stage, L.length ? `<b>符号检查（lint）</b>：${L.filter(i => i.severity === "error").length} 个错误、${L.filter(i => i.severity !== "error").length} 个提示<br>` +
+      L.map(i => `${i.severity === "error" ? "✕" : "⚠"} <code>${esc(i.rule)}</code> · ${esc(KN[i.kind] || i.kind)}：${esc(i.msg)}`).join("<br>")
+    : `<b>符号检查（lint）</b>：✓ 通过——元数、自相矛盾、增删冲突、空效果、不可产生的前提等静态检查均无问题（不看数据即可运行）。`);
+  const wrap = document.createElement("div"); stage.appendChild(wrap);
+  for (const r of snaps[si].rules) {
+    const sig = r.params.map((p, i) => `${p}:${r.param_types[i]}`).join(", ");
+    const div = document.createElement("div"); div.className = "card rule";
+    div.innerHTML = `<h4><code>${esc(r.action)}(${esc(sig)})</code> <span class="muted" style="font-weight:400">成功 ${r.n_success} · 失败 ${r.n_fail}</span></h4>
+    <div class="grid2"><div>
+      <table><tr><th>${snaps[si].kind === "prior" ? "前提（先验声明 · 学到）" : "前提（交集上界）"}</th><th>状态</th><th>${snaps[si].kind === "prior" ? "执行中成立" : "支持度"}</th></tr>
+      ${r.pre.map(p => `<tr><td><code>${esc(fa(p.lit))}</code></td><td>${chipHTML(...STATUS[p.status])}${p.status === "necessary" ? `<div class="muted" style="font-size:11.5px">${p.evidence.length} 次干预：缺它即失败</div>` : ""}${p.note && (p.status === "intervened" || p.status === "learned") ? `<div class="muted" style="font-size:11.5px">${esc(p.note)}</div>` : ""}</td>
+        <td><div class="bar" title="${p.count}/${r.n_success}"><i style="width:100%"></i></div><span class="muted" style="font-size:11.5px">${p.count}/${r.n_success}</span></td></tr>`).join("")}
+      ${r.eliminated.map(p => `<tr><td><code class="st-eliminated">${esc(fa(p.lit))}</code></td><td>${chipHTML(...STATUS.eliminated)}<div class="muted" style="font-size:11.5px">${r.n_success - p.count} 条成功样本中不成立</div></td>
+        <td><div class="bar" title="${p.count}/${r.n_success}"><i style="width:${100 * p.count / r.n_success}%;background:var(--muted)"></i></div><span class="muted" style="font-size:11.5px">${p.count}/${r.n_success}</span></td></tr>`).join("")}
+      </table></div>
+      <div><table><tr><th>效果（差分）</th></tr>
+      <tr><td>${r.add.map(l => chipHTML("＋ " + fa(l), "st-necessary")).join(" ") || '<span class="muted">无新增</span>'}</td></tr>
+      <tr><td>${r.del.map(l => chipHTML("− " + fa(l), "st-eliminated")).join(" ") || '<span class="muted">无删除</span>'}</td></tr></table>
+      ${r.conflicts.length ? `<p class="note">⚠ 效果不一致（条件效果 / 变体候选）：${r.conflicts.map(x => `<code>${x.kind} ${esc(fa(x.lit))}</code> ${x.count}/${r.n_success}`).join("，")}</p>` : ""}
+      ${r.unexplained_failures.length ? `<p class="note">⚠ ${r.unexplained_failures.length} 次失败时所有候选前提都满足 → 可能缺谓词 / 隐藏变量（新谓词提议的入口）</p>` : ""}
+      </div></div>`;
+    wrap.appendChild(div);
+  }
+  $("#side").innerHTML = `<h3>必要性怎么判</h3>
+  <p><b>1. 交集给上界。</b>对同一算子（按参数类型区分变体）的所有成功执行，取执行前状态的交集（变量化后）。真前提一定在里面，但可能混入“恰好总成立”的伪前提。</p>
+  <p><b>2. 干预做裁决。</b>p 是必要前提 ⟺ P(success | do(¬p)) ≈ 0。若某次失败尝试恰好只缺一个候选前提，就是一次干净的干预，标为 ✓ 必要。</p>
+  <p><b>3. 反驳即剔除。</b>某条件在一些成功执行里不成立，就一定不是必要条件（✕ 已剔除）。数据越多样，上界越紧。</p>
+  <p><b>4. 其余为候选。</b>◐ 候选仍可能是伪前提：需要更多干预，或由 LLM 常识提议、再用干预验证（DESIGN §5.3）。</p>
+  <p class="note">静态谓词（affordance）作为类型先验直接进入前提，不靠交集学习。</p>`;
+}
+
+// ------------------------------------------------------------------ partial order
+function vPOP() {
+  const c = C(), P = c.pop; const stage = $("#stage"); stage.innerHTML = "";
+  const n = P.steps.length;
+  const bar = document.createElement("div"); bar.className = "toolbar";
+  const demo = c.demos.find(d => d.id === P.demo);
+  bar.innerHTML = `<span class="ink2">来源：${esc(demo ? demo.label : P.demo)}</span>`;
+  const tg = document.createElement("label"); tg.className = "ink2"; tg.style.fontSize = "13px";
+  tg.innerHTML = `<input type="checkbox" ${S.popAll ? "checked" : ""}> 显示冗余边（默认只显示传递约简后的必要边）`;
+  tg.querySelector("input").onchange = e => { S.popAll = e.target.checked; render(); };
+  bar.appendChild(tg); stage.appendChild(bar);
+  const lg = document.createElement("div"); lg.className = "legend";
+  lg.innerHTML = `<span><i class="sw" style="border-color:var(--blue)"></i>因果链接（标注所提供的谓词）</span>
+  <span><i class="sw" style="border-color:var(--orange);border-top-style:dashed"></i>⚠ 威胁消解得到的顺序</span>`;
+  stage.appendChild(lg);
+  const id = v => v === "START" ? -1 : v === "GOAL" ? n : v;
+  const edges = P.edges.filter(e => S.popAll || e.essential);
+  const layer = {}; for (let i = -1; i <= n; i++) layer[i] = 0;
+  for (let it = 0; it < n + 3; it++) for (const e of P.edges) { const a = id(e.src), b = id(e.dst); if (e.essential) layer[b] = Math.max(layer[b], layer[a] + 1); }
+  layer[n] = Math.max(...Object.values(layer));
+  const byL = {}; for (let i = -1; i <= n; i++) (byL[layer[i]] = byL[layer[i]] || []).push(i);
+  const DY = 96, DX = 220, Y0 = 40, maxR = Math.max(...Object.values(byL).map(v => v.length));
+  const pos = {};
+  const W = Math.max(640, 120 + maxR * DX + 260), cx0 = 120;
+  Object.entries(byL).forEach(([l, ids]) => ids.forEach((i, k) => pos[i] = {x: cx0 + (k + (maxR - ids.length) / 2) * DX, y: Y0 + l * DY}));
+  const H = Y0 + layer[n] * DY + 50;
+  const svg = svgRoot(W, H); stage.appendChild(svg);
+  const gE = el("g", {}, svg), gN = el("g", {}, svg);
+  const name = i => i === -1 ? "START" : i === n ? "GOAL" : `${i + 1}. ${P.steps[i].action}`;
+  const sub = i => i === -1 ? "初始状态" : i === n ? "目标" : "(" + P.steps[i].args.join(", ") + ")";
+  edges.forEach((e, k) => {
+    const a = pos[id(e.src)], b = pos[id(e.dst)];
+    const causal = e.causal.length > 0, threat = e.threat.length > 0;
+    const col = causal ? "var(--blue)" : "var(--orange)";
+    const span = Math.abs(layer[id(e.dst)] - layer[id(e.src)]);
+    const sameCol = Math.abs(a.x - b.x) < 1;
+    const bend = sameCol && span > 1 ? 70 + 18 * span : 0;
+    const sx = a.x, sy = a.y + 22, tx = b.x, ty = b.y - 24;
+    const mx = (sx + tx) / 2 + bend, my = (sy + ty) / 2;
+    el("path", {d: `M${sx},${sy} Q${mx},${my} ${tx},${ty}`, fill: "none", stroke: col, "stroke-width": e.essential ? 2 : 1.2,
+      "stroke-dasharray": !causal ? "6 4" : null, opacity: e.essential ? 1 : 0.45, "marker-end": `url(#m-${causal ? "blue" : "orange"})`}, gE);
+    const hit = el("path", {d: `M${sx},${sy} Q${mx},${my} ${tx},${ty}`, fill: "none", stroke: "transparent", "stroke-width": 12, class: "hit"}, gE);
+    const lx = 0.25 * sx + 0.5 * mx + 0.25 * tx, ly = 0.25 * sy + 0.5 * my + 0.25 * ty;
+    const dyn = e.causal.filter(p => !isStatic(p));
+    const label = (dyn.length ? dyn.map(fa).slice(0, 2).join(", ") + (dyn.length > 2 ? " …" : "") : "") + (threat ? (dyn.length ? "  " : "") + "⚠ 威胁" : "");
+    if (label && e.essential) el("text", {x: lx + 10, y: ly + 4, "text-anchor": "start", class: "lbl", style: `fill:${causal ? "var(--blue)" : "var(--orange)"};font-weight:600`}, gE, label);
+    hover(hit, () => `<b>${esc(name(id(e.src)))} ≺ ${esc(name(id(e.dst)))}</b>${e.essential ? "" : "（冗余：可由其他约束推出）"}<br>` +
+      (e.causal.length ? `因果链接：${e.causal.map(p => `<code>${esc(fa(p))}</code>`).join(" ")}<br>` : "") +
+      e.threat.map(t => `⚠ 步骤 ${t.by + 1} 删除 <code>${esc(fa(t.p))}</code>，威胁链接 ${t.link.map(x => typeof x === "number" ? x + 1 : x).join("→")}`).join("<br>"));
+  });
+  for (let i = -1; i <= n; i++) {
+    const p = pos[i], g = el("g", {}, gN), term = i === -1 || i === n;
+    el("rect", {x: p.x - 75, y: p.y - 22, width: 150, height: 44, rx: term ? 22 : 8, fill: term ? "var(--wash)" : "var(--surface)", stroke: "var(--ink2)", "stroke-width": 1.5}, g);
+    el("text", {x: p.x, y: p.y - 3, "text-anchor": "middle", style: "font-size:12.5px;font-weight:600"}, g, name(i));
+    el("text", {x: p.x, y: p.y + 13, "text-anchor": "middle", class: "lbl"}, g, sub(i));
+  }
+  // side
+  const threats = [];
+  P.edges.forEach(e => e.threat.forEach(t => threats.push({e, t})));
+  let html = `<h3>为什么是这个顺序</h3>`;
+  html += threats.length ? threats.map(({e, t}) => {
+    const k = t.by, [li, lj] = t.link, ord = `${name(id(e.src))} ≺ ${name(id(e.dst))}`;
+    return `<p style="margin:6px 0">⚠ <b>${esc(name(k))}</b> 会删除 <code>${esc(fa(t.p))}</code>，而链接 ${esc(String(li === "START" ? "START" : li + 1))} → ${esc(String(lj === "GOAL" ? "GOAL" : lj + 1))} 需要它 ⇒ <b>${esc(ord)}</b></p>`; }).join("")
+    : `<p class="muted">无威胁约束。</p>`;
+  html += P.unordered.length ? `<p class="ink2">无序（可并行/可交换）的步骤对：${P.unordered.map(([a, b]) => `${a + 1}‖${b + 1}`).join("，")}</p>`
+    : `<p class="ink2">本条 trace 中所有步骤都被因果链接或威胁全序化（单臂的 handempty 是共享资源）。</p>`;
+  if (P.across && P.across.length) {
+    html += `<h3 style="margin-top:12px">多条演示对比</h3><table><tr><th>步骤对</th><th>顺序</th></tr>${P.across.map(r =>
+      `<tr><td><code>${esc(fact(r.a[0], r.a[1]))}</code> vs <code>${esc(fact(r.b[0], r.b[1]))}</code></td><td>${r.relation === "fixed" ? chipHTML("固定：总是先左", "st-necessary") : chipHTML("可变：两种顺序都出现", "st-candidate")}</td></tr>`).join("")}</table>
+      <p class="note">“固定”与因果链接一致（必须先拿起才能放入）；“可变”说明单条 trace 里的先后只是一种线性化——两件物品可交换，只要不打断另一件的 pick→place（handempty 威胁）。</p>`;
+  }
+  $("#side").innerHTML = html;
+}
+
+// ------------------------------------------------------------------ knowledge base (merged causal graph + noise)
+function vKB() {
+  const c = C(), stage = $("#stage"); stage.innerHTML = "";
+  if (!c.kb) {
+    stage.innerHTML = `<p>知识库视图用于“多条演示合并”的场景，请切换到 <b>迷你知识库</b> 用例。</p>`;
+    const b = document.createElement("button"); b.className = "btn"; b.textContent = "切换到 迷你知识库";
+    b.onclick = () => { S.case = DATA.cases.findIndex(x => x.kb); render(); }; stage.appendChild(b);
+    $("#side").innerHTML = ""; return;
+  }
+  const K = c.kb, tasks = K.tasks;
+  // ---- toolbar
+  const bar = div("toolbar", stage);
+  const tg = (label, key) => { const l = document.createElement("label"); l.className = "ink2"; l.style.fontSize = "13px";
+    l.innerHTML = `<input type="checkbox" ${S[key] ? "checked" : ""}> ${label}`; l.querySelector("input").onchange = e => { S[key] = e.target.checked; render(); }; bar.appendChild(l); };
+  div("", bar, `<b>合并知识图</b> <span class="muted">· ${c.demos.length} 条演示 → ${K.ops.length} 个算子变体</span>`);
+  tg("显示初始状态 / 目标边", "kbTerm"); tg("显示威胁顺序", "kbThreat");
+  div("legend", stage, `<span><i class="sw" style="border-color:var(--blue)"></i>因果边：A 的效果满足 B 的前提（粗细 = 出现次数）</span>
+    <span><i class="sw" style="border-color:var(--orange);border-top-style:dashed"></i>⚠ 威胁顺序：A 必须在 B 之前</span>`);
+  // ---- graph
+  const W = 1000, X0 = 110, X1 = W - 110, NW = 168, NH = 48;
+  // layered layout: longest path over forward causal edges (back edges, e.g. place_in → next pick, are drawn as arcs)
+  const ids = K.ops.map(o => o.id), posOf = Object.fromEntries(K.ops.map(o => [o.id, o.pos]));
+  const fwd = K.edges.filter(e => e.kind === "causal" && ids.includes(e.src) && ids.includes(e.dst) && posOf[e.src] < posOf[e.dst]);
+  const layer = Object.fromEntries(ids.map(i => [i, 0]));
+  for (let it = 0; it < ids.length; it++) fwd.forEach(e => { layer[e.dst] = Math.max(layer[e.dst], layer[e.src] + 1); });
+  const maxL = Math.max(...Object.values(layer));
+  const cols = {}; ids.forEach(i => (cols[layer[i]] = cols[layer[i]] || []).push(i));
+  Object.values(cols).forEach(v => v.sort((x, y) => posOf[x] - posOf[y] || x.localeCompare(y)));
+  const maxCol = Math.max(...Object.values(cols).map(v => v.length));
+  const H = Math.max(260, 90 + maxCol * 100);
+  const pos = {};
+  Object.entries(cols).forEach(([l, v]) => v.forEach((id, i) => pos[id] = {x: X0 + 70 + (+l) * (X1 - X0 - 140) / Math.max(1, maxL), y: H / 2 + (i - (v.length - 1) / 2) * 100}));
+  if (S.kbTerm) { pos.INIT = {x: 46, y: H / 2}; pos.GOAL = {x: W - 46, y: H / 2}; }
+  const svg = svgRoot(W, H); svg.setAttribute("width", "100%"); svg.removeAttribute("height"); stage.appendChild(svg);
+  const gE = el("g", {}, svg), gN = el("g", {}, svg);
+  const shown = K.edges.filter(e => pos[e.src] && pos[e.dst] && (e.kind === "causal" || S.kbThreat));
+  const maxC = Math.max(1, ...shown.map(e => e.count));
+  const pairN = {};
+  shown.forEach(e => {
+    const a = pos[e.src], b = pos[e.dst];
+    const key = e.src + ">" + e.dst; const k = pairN[key] = (pairN[key] || 0) + 1;
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    const hw = (p) => (p === pos.INIT || p === pos.GOAL) ? 34 : NW / 2;
+    const cl = (p) => Math.min(Math.abs(ux) > 1e-6 ? hw(p) / Math.abs(ux) : 1e9, Math.abs(uy) > 1e-6 ? (NH / 2) / Math.abs(uy) : 1e9) + 4;
+    const sx = a.x + ux * cl(a), sy = a.y + uy * cl(a), tx = b.x - ux * cl(b), ty = b.y - uy * cl(b);
+    const back = ids.includes(e.src) && ids.includes(e.dst) && layer[e.src] >= layer[e.dst];
+    const off = back ? -(70 + 20 * (k - 1)) : (k - 1) * 22 * (k % 2 ? 1 : -1) + (e.kind === "threat" ? 18 : 0);
+    const mx = (sx + tx) / 2 - uy * off, my = (sy + ty) / 2 + ux * off;
+    const causal = e.kind === "causal";
+    const w = 1.2 + 3.3 * e.count / maxC;
+    el("path", {d: `M${sx},${sy} Q${mx},${my} ${tx},${ty}`, fill: "none", stroke: causal ? "var(--blue)" : "var(--orange)", "stroke-width": w,
+      "stroke-dasharray": causal ? null : "6 4", opacity: 0.85, "marker-end": `url(#m-${causal ? "blue" : "orange"})`}, gE);
+    const hit = el("path", {d: `M${sx},${sy} Q${mx},${my} ${tx},${ty}`, fill: "none", stroke: "transparent", "stroke-width": 12, class: "hit"}, gE);
+    const lx = 0.25 * sx + 0.5 * mx + 0.25 * tx, ly = 0.25 * sy + 0.5 * my + 0.25 * ty;
+    el("text", {x: lx, y: ly - 5, "text-anchor": "middle", class: "lbl", style: `fill:${causal ? "var(--blue)" : "var(--orange)"};font-weight:600`}, gE, (causal ? "" : "⚠ ") + e.pred + " ×" + e.count);
+    hover(hit, `<b>${esc(e.src)} → ${esc(e.dst)}</b><br>${causal ? `因果：<code>${esc(e.pred)}</code> 由前者产生、被后者需要` : `威胁：后者会删除 <code>${esc(e.pred)}</code>，因此前者必须先做`}<br>出现 ${e.count} 次 · 任务 ${e.tasks.join("、")}`);
+  });
+  const node = (id, title, sub, term) => {
+    const p = pos[id], g = el("g", {}, gN), w = term ? 68 : NW;
+    el("rect", {x: p.x - w / 2, y: p.y - NH / 2, width: w, height: NH, rx: term ? 24 : 9, fill: term ? "var(--wash)" : "var(--surface)", stroke: "var(--ink2)", "stroke-width": 1.5}, g);
+    el("text", {x: p.x, y: p.y - 4, "text-anchor": "middle", style: "font-size:12.5px;font-weight:600"}, g, title);
+    el("text", {x: p.x, y: p.y + 13, "text-anchor": "middle", class: "lbl"}, g, sub);
+    return g;
+  };
+  K.ops.forEach(o => {
+    const m = o.id.match(/^(\w+)\((.*)\)$/);
+    const g = node(o.id, m ? m[1] + "(" + m[2] + ")" : o.id, `×${o.count} · ${Object.keys(o.tasks).join(" ")}`, false);
+    hover(g, `<b>${esc(o.id)}</b><br>出现 ${o.count} 次：${Object.entries(o.tasks).map(([t, n]) => `${t}×${n}`).join("，")}<br>平均位置 ${o.pos}`);
+  });
+  if (S.kbTerm) { node("INIT", "INIT", "初始", true); node("GOAL", "GOAL", "目标", true); }
+
+  // ---- coverage matrix
+  div("", stage, `<h3 style="font-size:15px;margin:16px 0 6px">任务 × 算子覆盖</h3>`);
+  const maxCell = Math.max(...K.ops.flatMap(o => Object.values(o.tasks)));
+  const tbl = `<table><tr><th>算子变体</th>${tasks.map(t => `<th class="num" title="${esc(t.name)}">${t.id}</th>`).join("")}<th class="num">合计</th></tr>
+    ${K.ops.map(o => `<tr><td><code>${esc(o.id)}</code></td>${tasks.map(t => { const n = o.tasks[t.id] || 0;
+      return `<td class="num" style="${n ? `background:color-mix(in srgb, var(--blue) ${Math.round(10 + 30 * n / maxCell)}%, transparent)` : ""}">${n || '<span class="muted">·</span>'}</td>`; }).join("")}<td class="num">${o.count}</td></tr>`).join("")}</table>
+    <p class="note">${tasks.map(t => `${t.id}：${esc(t.name)}`).join("；")}。${(() => { const z = K.noise.results[`${K.noise.sizes[0]}|0|strict`]; const miss = z.rows.filter(r => !r.present).map(r => r.op);
+      return miss.length ? `参考规则里的 ${miss.map(m => `<code>${esc(m)}</code>`).join("、")} 没有出现在任何演示中——这是知识覆盖缺口，只能靠新数据或提议补全。` : "参考规则中的所有算子都已被演示覆盖（12 条演示时缺 <code>place_on(item, table)</code>，新增任务 T5 后补齐）。"; })()}</p>`;
+  div("", stage, tbl);
+
+  // ---- noise robustness
+  const N = K.noise;
+  if (!N.sizes.includes(S.kbSize)) S.kbSize = N.sizes[0];
+  if (!N.rates.includes(S.kbRate)) S.kbRate = N.rates[1];
+  div("", stage, `<h3 style="font-size:15px;margin:18px 0 6px">感知噪声下的规则归纳</h3>
+    <p class="ink2" style="margin:0 0 6px">模拟 VLM 状态图：每个关键帧里每个动态事实以概率 r 漏看、以 r 判为 U，并以 r 的比例幻觉出错误事实（静态 affordance 不受影响）。对比 <b>严格交集</b>（必须 100% 成立，U 视为不成立）与 <b>容错交集</b>（支持度 ≥ 0.8，U 不参与反驳）。指标为相对参考规则的平均值（${N.seeds} 个噪声种子）。</p>`);
+  const nb = div("toolbar", stage);
+  const seg = (items, key, fmt) => { const g = div("seg", nb); items.forEach(v => { const b = document.createElement("button"); b.textContent = fmt(v);
+    b.setAttribute("aria-pressed", S[key] === v); b.onclick = () => { S[key] = v; render(); }; g.appendChild(b); }); };
+  seg(N.sizes, "kbSize", v => `${v} 条演示`);
+  seg(N.rates, "kbRate", v => `噪声 ${Math.round(v * 100)}%`);
+  seg(N.methods, "kbMethod", v => v === "strict" ? "严格交集" : "容错交集");
+  const R = (size, rate, m) => N.results[`${size}|${rate}|${m}`];
+  const pct = v => (v * 100).toFixed(0) + "%";
+  const metricCell = (v, base) => `<td class="num" style="${v < base - 0.05 ? "color:var(--crit);font-weight:600" : ""}">${pct(v)}</td>`;
+  let mt = `<table><tr><th>演示数</th><th>噪声</th><th class="num">严格·前提召回</th><th class="num">严格·前提精确</th><th class="num">严格·效果准确</th><th class="num">容错·前提召回</th><th class="num">容错·前提精确</th><th class="num">容错·效果准确</th></tr>`;
+  for (const size of N.sizes) for (const rate of N.rates) {
+    const a = R(size, rate, "strict"), b = R(size, rate, "robust"), z = R(size, 0, "strict");
+    const sel = size === S.kbSize && rate === S.kbRate;
+    mt += `<tr style="${sel ? "background:var(--wash)" : ""}"><td>${size}</td><td>${pct(rate)}</td>${metricCell(a.pre_recall, z.pre_recall)}${metricCell(a.pre_precision, z.pre_precision)}${metricCell(a.eff_acc, z.eff_acc)}${metricCell(b.pre_recall, z.pre_recall)}${metricCell(b.pre_precision, z.pre_precision)}${metricCell(b.eff_acc, z.eff_acc)}</tr>`;
+  }
+  mt += `</table><p class="note">红色 = 比无噪声时低 5 个点以上。注意：严格交集在有噪声时<b>数据越多越差</b>（每多一条演示就多一次漏看真前提的机会）；容错交集则数据越多越稳。噪声到 20% 时两者都失效——感知准确率是硬前提。</p>`;
+  div("", stage, mt);
+  const cur = R(S.kbSize, S.kbRate, S.kbMethod);
+  div("", stage, `<h3 style="font-size:14px;margin:14px 0 6px">逐算子差异 · ${S.kbSize} 条演示 · 噪声 ${pct(S.kbRate)} · ${S.kbMethod === "strict" ? "严格交集" : "容错交集"}（种子 0）</h3>
+   <table><tr><th>算子</th><th class="num">样本</th><th>丢失的真前提</th><th>伪前提</th><th>效果</th></tr>${cur.rows.map(r => `<tr>
+     <td><code>${esc(r.op)}</code></td><td class="num">${r.n || '<span class="muted">未覆盖</span>'}</td>
+     <td>${r.lost.map(l => chipHTML("✕ " + fa(l), "st-candidate")).join(" ") || '<span class="muted">—</span>'}</td>
+     <td>${r.spurious.map(l => chipHTML("◐ " + fa(l), "st-candidate")).join(" ") || '<span class="muted">—</span>'}</td>
+     <td>${r.eff_ok ? chipHTML("✓ 正确", "st-necessary") : [...r.eff_missing.map(l => chipHTML("缺 " + fa(l), "st-candidate")), ...r.eff_extra.map(l => chipHTML("多 " + fa(l), "st-candidate"))].join(" ") || chipHTML("✕ 缺规则", "st-candidate")}</td></tr>`).join("")}</table>`);
+
+  // ---- reasoning at scale
+  if (K.reasoning) {
+    const RZ = K.reasoning;
+    const MN = {bfs: "盲目 BFS", astar_gc: "A*（未满足目标数）", gbfs_hadd: "h_add（规则推导，不学习）", gbfs_learned: "学习型启发式", relevance_learned: "学习型相关剪枝 + 启发式"};
+    const methods = Object.keys(RZ.rows[0].results);
+    div("", stage, `<h3 style="font-size:15px;margin:20px 0 6px">推理加速：知识库变大后，搜索怎么办</h3>
+      <p class="ink2" style="margin:0 0 6px">用 20 条演示学到的规则，在越来越大的场景里规划：桌上 4–12 件<b>从未见过名字</b>的物品（obj1…objN，只知道类型是 item），目标是把一半物品分别放进抽屉 / 篮子 / 盘子并关抽屉。
+      学习型部分用<b>知识库自动生成的任务</b>训练（${RZ.model.n_tasks} 个小任务，${RZ.model.n_h} 个精确距离样本），不需要任何机器人数据；启发式特征由规则计算（${RZ.features_h.join("、")}），模型只学 ${RZ.model.w_h.length} 个权重。所有计划都在真值环境里逐步校验。展开上限 ${RZ.limit.toLocaleString()} 个节点。</p>`);
+    const maxLog = Math.log10(RZ.limit + 1);
+    let t = `<table><tr><th>物品数</th><th class="num">目标数</th>${methods.map(m => `<th>${esc(MN[m] || m)}</th>`).join("")}</tr>`;
+    RZ.rows.forEach(r => {
+      t += `<tr><td>${r.items}<span class="muted">（共 ${r.objects} 物体）</span></td><td class="num">${r.goal.length}</td>` + methods.map(m => {
+        const v = r.results[m], fail = !v.valid;
+        const w = Math.max(2, 100 * Math.log10(v.expanded + 1) / maxLog);
+        return `<td><div style="display:flex;align-items:center;gap:6px"><div class="bar" style="width:70px;min-width:70px"><i style="width:${w}%;${fail ? "background:var(--crit)" : ""}"></i></div>
+          <span class="mono" style="${fail ? "color:var(--crit);font-weight:600" : ""}">${fail ? "✕ >" + RZ.limit.toLocaleString() : v.expanded.toLocaleString()}</span></div>
+          <span class="muted" style="font-size:11.5px">${v.ms} ms${m === "relevance_learned" ? ` · 保留 ${v.objects} 物体` : ""}${v.len ? ` · ${v.len} 步` : ""}</span></td>`; }).join("") + `</tr>`;
+    });
+    div("", stage, t + `</table>`);
+    div("note", stage, `条形为展开节点数（对数刻度），红色 = 超过上限仍未找到计划。读法：
+      <b>① 规则本身就能推导出很强的启发式</b>——h_add 只靠“删除松弛”就把搜索从指数级压到几十个节点；
+      <b>② 学到的启发式基本复现了它</b>（学到的权重 ≈ ${RZ.model.w_h.map((w, i) => `${w}×${RZ.features_h[i]}`).filter((_, i) => i).join(" + ")}），在这个领域里学习没有额外节点收益；
+      <b>③ 学习的真正收益在相关物体剪枝</b>：只保留相关物体后耗时再降约 4 倍——知识库越大、干扰物越多，这一项越重要；
+      <b>④ 物品名字全是新的，规则照样适用</b>——这就是算子“抽象、按类型变量化”的价值。学习型推理器还可以直接产出整条计划、再由符号层线性时间验证（DESIGN §6.1 的用法 B），本页未演示。`);
+  }
+
+  // ---- execution labels → perception
+  if (K.selflabel) {
+    const SL = K.selflabel, MN = {per_frame: "A 逐帧", event: "B 事件关键帧", harness: "C 分层 harness"};
+    div("", stage, `<h3 style="font-size:15px;margin:20px 0 6px">执行标签反哺感知：规则 ⇄ 感知互相提升</h3>
+      <p class="ink2" style="margin:0 0 6px">成功执行一个已归纳的算子 ⇒ 它的前提在执行前成立、增加的效果在执行后成立、删除的效果在执行后不成立。这些是<b>不需要真值</b>的谓词标签。流程：感知 → 归纳规则 → 用规则给关键帧打标签、修复状态图 → 重新归纳（共 ${SL.rounds} 轮）。“决策相关错误”只统计参考规则涉及的事实（真正影响规划的那部分）。${SL.seeds} 个种子平均。</p>`);
+    let t = `<table><tr><th>感知产线</th><th>r</th><th>策略</th><th class="num">标签数</th><th class="num">标签准确</th><th class="num">决策相关错误</th><th class="num">决策相关 U</th><th class="num">前提召回</th><th class="num">效果准确</th><th class="num">lint 提示</th></tr>`;
+    const arrow = (a, b, lowerBetter) => { const better = lowerBetter ? b < a - 0.004 : b > a + 0.004, worse = lowerBetter ? b > a + 0.004 : b < a - 0.004;
+      return `${pct(a)} → <span style="${better ? "color:var(--goodtext);font-weight:600" : worse ? "color:var(--crit);font-weight:600" : ""}">${pct(b)}</span>`; };
+    for (const m of SL.modes) for (const r of SL.rates) for (const p of SL.policies) {
+      const v = SL.results[`${m}|${r}|${p}`];
+      t += `<tr style="${p === "override" ? "border-top:1px solid var(--axis)" : ""}"><td>${p === "override" ? esc(MN[m]) : ""}</td><td>${p === "override" ? pct(r) : ""}</td>
+        <td>${p === "override" ? "直接覆盖" : "门控（只填 U / 双源才改）"}</td><td class="num">${Math.round(v.labels)}</td><td class="num">${(v.label_acc * 100).toFixed(1)}%</td>
+        <td class="num">${arrow(v.err0, v.err2, true)}</td><td class="num">${arrow(v.unk0, v.unk2, true)}</td>
+        <td class="num">${arrow(v.rec0, v.rec2, false)}</td><td class="num">${arrow(v.eff0, v.eff2, false)}</td>
+        <td class="num">${v.lint0.toFixed(1)} → ${v.lint2.toFixed(1)}</td></tr>`;
+    }
+    div("", stage, t + `</table>`);
+    div("note", stage, `读法：标签本身相当准（约 97–100%），而且<b>正好覆盖决策相关的事实</b>；20 条演示就能产出约 150–370 个标签。感知越好，标签越多越准（逐帧方式下大量转移连规则都学不对，标签反而少）。
+      “直接覆盖”平均更有效（例如事件关键帧 r=10%：决策相关错误 6.6% → 2.8%、效果准确 38% → 56%），但会把规则的错误传给标签；“门控”更安全却基本只能填补 U。
+      直接修复状态图只是第一步：这些标签真正的用途是<b>作为感知模型（Qwen）的微调数据</b>——到真机上没有仿真真值时，它是唯一免费且对准决策的监督来源（P4）。lint 提示随修复下降，可作为不看真值的质量信号。`);
+  }
+
+  // ---- perception harness comparison
+  if (K.perception) {
+    const P = K.perception, MN = {per_frame: "A 逐帧 · 全场景 · VLM 包办", event: "B 事件关键帧 · 相关集合", harness: "C B + 分层 harness + 惯性"};
+    div("", stage, `<h3 style="font-size:15px;margin:20px 0 6px">感知产线对比：逐帧 VLM vs 事件关键帧 vs 分层 harness</h3>
+      <p class="ink2" style="margin:0 0 6px">同一批 ${c.demos.length} 条演示（桌上另有干扰物 ${P.distractors.map(d => `<code>${esc(d)}</code>`).join("、")}，其中 mug2 与 mug 外观相似），三种感知产线产出状态图，再用<b>容错交集</b>归纳规则。r 为基础错误率；各产线的误差模型是<b>假设参数</b>（见下），用于比较结构差异，不是实测值。${P.seeds} 个种子平均。</p>`);
+    const maxCalls = Math.max(...Object.values(P.results).map(v => v.vlm_calls));
+    let t = `<table><tr><th>r</th><th>感知产线</th><th class="num">前提召回</th><th class="num">前提精确</th><th class="num">效果准确</th><th>VLM 问答次数</th><th class="num">假状态变化</th><th class="num">U 比例</th></tr>`;
+    for (const r of P.rates) {
+      const rows = P.modes.map(m => [m, P.results[`${r}|${m}`]]);
+      const best = k => Math.max(...rows.map(([, v]) => v[k]));
+      rows.forEach(([m, v], i) => {
+        const b = (k) => v[k] === best(k) ? "font-weight:700" : "";
+        t += `<tr style="${i === 0 ? "border-top:2px solid var(--grid)" : ""}"><td>${i === 0 ? pct(r) : ""}</td><td>${esc(MN[m])}</td>
+          <td class="num" style="${b("pre_recall")}">${pct(v.pre_recall)}</td><td class="num" style="${b("pre_precision")}">${pct(v.pre_precision)}</td>
+          <td class="num" style="${b("eff_acc")}">${pct(v.eff_acc)}</td>
+          <td><div style="display:flex;align-items:center;gap:6px"><div class="bar" style="flex:1;max-width:140px"><i style="width:${Math.max(1, 100 * v.vlm_calls / maxCalls)}%"></i></div><span class="mono">${v.vlm_calls.toLocaleString()}</span></div></td>
+          <td class="num">${v.spurious_changes.toLocaleString()}</td><td class="num">${pct(v.unknown_frac)}</td></tr>`;
+      });
+    }
+    t += `</table>`;
+    div("", stage, t);
+    div("note", stage, `<b>误差模型假设</b>（r = 基础错误率）：
+      <br>A：每帧都感知全场景、所有谓词都问 VLM；动作前后的边界帧处于接触中，错误率 2r（漏看 / 幻觉），无跟踪器 → mug 与 mug2 以概率 r 认错；两次事件之间每帧重感知 ${P.frames_per_action} 次，“假状态变化”= 真实状态不变而感知结果变了的帧数。
+      <br>B：只在动作前后的稳定关键帧感知，只看相关集合（目标物 ∪ 动作参数 ∪ 与之接触的物体），跟踪器保证物体身份；所有谓词仍问 VLM，漏看 / 判 U / 幻觉各 r。
+      <br>C：B + 本体谓词（holding / handempty）由夹爪读数给出（零误差），几何谓词（on / in）由 3D 包围盒计算（r/4），语义谓词（open / closed）由 VLM 三次投票（错 ≈ r²，不一致 → U ≈ 3r）；惯性假设：动作后只重新感知被操作物体及其接触物，其余沿用上一关键帧。
+      <br>结论：结构性设计（何时看、看什么、谁来答、怎么校验）带来的收益远大于单纯提高 VLM 精度；而且把“错”变成“U”，容错归纳就不会受伤。`);
+  }
+
+  // ---- side
+  const nCausal = K.edges.filter(e => e.kind === "causal").length, nThreat = K.edges.length - nCausal;
+  const shared = K.ops.filter(o => Object.keys(o.tasks).length > 1);
+  $("#side").innerHTML = `<h3>这就是一个迷你 UniDomain</h3>
+   <div class="kv"><span class="ink2">演示 / 任务</span><span>${c.demos.length} / ${tasks.length}</span>
+   <span class="ink2">算子变体</span><span>${K.ops.length}</span>
+   <span class="ink2">因果边 / 威胁边</span><span>${nCausal} / ${nThreat}</span>
+   <span class="ink2">跨任务复用的算子</span><span>${shared.length}（${shared.map(o => esc(o.id)).join("、")}）</span></div>
+   <p class="ink2" style="margin-top:10px">合并流程：每条演示 → 关键帧状态图（L1）→ 交集 / 差分归纳规则（L2）→ 用规则对每条 trace 做因果链接分析（L4）→ 把链接按 <i>(产生者算子, 消费者算子, 谓词)</i> 聚合计数。</p>
+   <p class="ink2">规模化时的难点：谓词词表对齐（我们用注册表约束 VLM 输出）、物体 / 算子对齐、感知噪声（见下方实验）、按任务检索子图。</p>
+   <p class="note">只用成功演示时，前提都是上界（◐ 候选）；要确认必要性需要失败 / 干预数据（见 篮子 与 厨房 用例）。</p>`;
+}
+
+readHash();
+render();
+</script>
+</body>
+</html>

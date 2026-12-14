@@ -1,0 +1,507 @@
+{
+ "main": [
+  {
+   "id": "M1",
+   "name": "LIBERO-goal 原布局基线（无 VLA）",
+   "setup": "4B LoRA + G 轨道 RuleExecutor；10 任务 × 3 初态",
+   "metric": "首次成功率 / 300 步内完成",
+   "result": "24/30 (80.0%) / 23/30 (76.7%)",
+   "source": "libero-goal-vlm-orig-30.json"
+  },
+  {
+   "id": "M2",
+   "name": "§8.7 场景 A 自修复（oracle 上界，v2）",
+   "setup": "仿真三值真值 + G 轨道；gated，5 种子",
+   "metric": "修复率 (ep1–2) / 错接受 / 错误补丁",
+   "result": "5/10 / 0/5 / 0",
+   "source": "runs-v2.jsonl"
+  },
+  {
+   "id": "M3",
+   "name": "§8.7 场景 A 自修复（hybrid 真实感知，v2）",
+   "setup": "4B LoRA + 点云 + 本体感觉 + G 轨道；gated，5 种子",
+   "metric": "修复率 (ep1–2) / 正确发明 / 错误补丁",
+   "result": "5/10（追平 oracle）/ 5/5 / 1/6",
+   "source": "runs-v2.jsonl"
+  },
+  {
+   "id": "M4",
+   "name": "自进化验证（5 个新同族任务，直接执行）",
+   "setup": "先验 KB vs 进化 KB（不做修复）",
+   "metric": "成功率 / 物理失败次数",
+   "result": "先验 0/5（10 次失败）→ 进化 5/5（1 次失败）",
+   "source": "evolve-check.json"
+  },
+  {
+   "id": "M5",
+   "name": "G1 跨扰动泛化（task / swap，含 in_sweep）",
+   "setup": "LIBERO-Pro 2 扰动 × 2 KB × 5 初态；hybrid",
+   "metric": "成功率 / swap 进化 KB 控制步数",
+   "result": "20/20（0 物理失败）/ 515 步（与先验持平）",
+   "source": "transfer-g1-guard.json"
+  },
+  {
+   "id": "M6",
+   "name": "G2 swap 多代积累（K1 gated，含 in_sweep）",
+   "setup": "swap 布局场景 A/B/C；hybrid，5 种子",
+   "metric": "错接受 / 错误补丁 / 场景 A 直接成功",
+   "result": "0/5 / 0 / 5/5",
+   "source": "runs-g2-final-k1.jsonl"
+  },
+  {
+   "id": "M7",
+   "name": "G3 双执行器在线路由（π0.5 + 规则）",
+   "setup": "orig 放盘子 + 抽屉放碗 × 5 初态 × 2 臂",
+   "metric": "总成功率（路由 vs 纯规则）",
+   "result": "7/10 vs 5/10",
+   "source": "route-g3.json / route-g3-v2.json"
+  },
+  {
+   "id": "M8",
+   "name": "H1 在线 SAM3 分割驱动闭环",
+   "setup": "HybridObserver(cloud_src=sam3)；同 G1 20 回合",
+   "metric": "成功率 / 物理失败",
+   "result": "20/20 / 0 物理失败",
+   "source": "transfer-h1-sam3.json"
+  },
+  {
+   "id": "M9",
+   "name": "LIBERO-Pro Goal 全量合规评测（无超时基线）",
+   "setup": "Goal-Task + Goal-Pos 各 200 回合（init 10–29）；纯符号规划 + SAM3",
+   "metric": "物理成功率 / 零真值回退合规率",
+   "result": "285/400 (71.2%) / 合规 383/400",
+   "source": "libero-leaderboard-heldout*/runs*.jsonl"
+  },
+  {
+   "id": "M10",
+   "name": "LIBERO-Pro Goal + 局部代码修复（240s 超时）",
+   "setup": "Goal-Task + Goal-Pos 各 200 回合（init 30–49）；35B 微操作修复 + 240s 上限",
+   "metric": "物理成功率 / 修复成功次数 / 超时截断",
+   "result": "138/400 (34.5%) / 合规 384/400 / 修复 1/74 / 超时 242",
+   "source": "libero-leaderboard-v2-repair-*/runs.jsonl"
+  },
+  {
+   "id": "M11",
+   "name": "LIBERO-Pro Goal 原策略 + 1500 步预算（同种子对照）",
+   "setup": "Goal-Task + Goal-Pos 各 200 回合（init 30–49）；纯符号规划 + SAM3，无修复，1500 步上限",
+   "metric": "物理成功率 / 300 步内 / 零真值回退合规率",
+   "result": "303/400 (75.8%) / 合规 388/400 / 300 步内 170/400 (42.5%)",
+   "source": "libero-leaderboard-v3-*/runs.jsonl"
+  },
+  {
+   "id": "M12",
+   "name": "LIBERO-Pro Goal 四扰动轴统一版评测（800 回合）",
+   "setup": "Task / Swap / Object / Language 各 200 回合（init 30–49）；统一开启 KNOB_OFF_SWEEP=1.2",
+   "metric": "四轴物理成功率 / 300 步内 / 零真值回退合规率",
+   "result": "642/800 (80.2%) / 合规 778/800 / 300 步内 429/800 (53.6%)",
+   "source": "libero-leaderboard-v{3,4}-*/runs.jsonl"
+  },
+  {
+   "id": "M13",
+   "name": "LIBERO-Pro Goal 四轴 + `_under()` 观测修复（800 回合）",
+   "setup": "Task / Swap / Object / Language 各 200 回合（init 30–49）；点云 at(region) 改用 SM._under",
+   "metric": "四轴物理成功率 / 300 步内 / 零真值回退合规率",
+   "result": "671/800 (83.9%) / 合规 781/800 / 300 步内 569/800 (71.1%)",
+   "source": "libero-leaderboard-v6-*/runs.jsonl"
+  },
+  {
+   "id": "M14",
+   "name": "LIBERO-Pro Goal 官方协议全量评测（2,000 回合）",
+   "setup": "Task / Swap / Object / Language 各 500 回合（init 0–49 × 10 任务）；300 控制步硬上限，local_repair=0，ASSIST=0",
+   "metric": "四轴物理成功率 / 零真值回退合规率",
+   "result": "Task 433/500 (86.6%) / 合规 493/500；Swap 370/500 (74.0%) / 合规 489/500；Object 421/500 (84.2%) / 合规 488/500；Lan 435/500 (87.0%) / 合规 497/500；合计 1659/2000 (83.0%) / 合规 1967/2000",
+   "source": "libero-leaderboard-official-goal-{task,swap,object,lan}/runs.jsonl"
+  }
+ ],
+ "matrix": [
+  {
+   "version": "v1",
+   "rule": "gated",
+   "observe": "hybrid",
+   "n_seeds": 5,
+   "wrong_accept": 5,
+   "wrong_patches": 5,
+   "total_patches": 10,
+   "correct_invent_seeds": 5,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "gated_fi",
+   "observe": "hybrid",
+   "n_seeds": 5,
+   "wrong_accept": 0,
+   "wrong_patches": 0,
+   "total_patches": 0,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "naive",
+   "observe": "hybrid",
+   "n_seeds": 5,
+   "wrong_accept": 5,
+   "wrong_patches": 45,
+   "total_patches": 45,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 30,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "gated",
+   "observe": "oracle",
+   "n_seeds": 5,
+   "wrong_accept": 5,
+   "wrong_patches": 5,
+   "total_patches": 10,
+   "correct_invent_seeds": 5,
+   "scenA_repair_ok": 10,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "gated_fi",
+   "observe": "oracle",
+   "n_seeds": 5,
+   "wrong_accept": 0,
+   "wrong_patches": 0,
+   "total_patches": 0,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 5,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "loft",
+   "observe": "oracle",
+   "n_seeds": 5,
+   "wrong_accept": 5,
+   "wrong_patches": 5,
+   "total_patches": 5,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "naive",
+   "observe": "oracle",
+   "n_seeds": 5,
+   "wrong_accept": 5,
+   "wrong_patches": 115,
+   "total_patches": 115,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 100,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "olam",
+   "observe": "oracle",
+   "n_seeds": 5,
+   "wrong_accept": 5,
+   "wrong_patches": 20,
+   "total_patches": 20,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "gated",
+   "observe": "vlm",
+   "n_seeds": 5,
+   "wrong_accept": 0,
+   "wrong_patches": 0,
+   "total_patches": 0,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "gated_fi",
+   "observe": "vlm",
+   "n_seeds": 5,
+   "wrong_accept": 0,
+   "wrong_patches": 0,
+   "total_patches": 0,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "loft",
+   "observe": "vlm",
+   "n_seeds": 5,
+   "wrong_accept": 0,
+   "wrong_patches": 0,
+   "total_patches": 0,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "naive",
+   "observe": "vlm",
+   "n_seeds": 5,
+   "wrong_accept": 5,
+   "wrong_patches": 55,
+   "total_patches": 55,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 45,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v1",
+   "rule": "olam",
+   "observe": "vlm",
+   "n_seeds": 5,
+   "wrong_accept": 5,
+   "wrong_patches": 10,
+   "total_patches": 10,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v2",
+   "rule": "gated",
+   "observe": "hybrid",
+   "n_seeds": 5,
+   "wrong_accept": 1,
+   "wrong_patches": 1,
+   "total_patches": 6,
+   "correct_invent_seeds": 5,
+   "scenA_repair_ok": 5,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 1,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v2",
+   "rule": "gated_fi",
+   "observe": "hybrid",
+   "n_seeds": 5,
+   "wrong_accept": 0,
+   "wrong_patches": 0,
+   "total_patches": 0,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 0,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v2",
+   "rule": "gated",
+   "observe": "oracle",
+   "n_seeds": 5,
+   "wrong_accept": 0,
+   "wrong_patches": 0,
+   "total_patches": 5,
+   "correct_invent_seeds": 5,
+   "scenA_repair_ok": 5,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  },
+  {
+   "version": "v2",
+   "rule": "gated_fi",
+   "observe": "oracle",
+   "n_seeds": 5,
+   "wrong_accept": 0,
+   "wrong_patches": 0,
+   "total_patches": 0,
+   "correct_invent_seeds": 0,
+   "scenA_repair_ok": 5,
+   "scenA_repair_n": 10,
+   "scenB_ok": 0,
+   "scenC_patches": 0,
+   "ep0_A_ok": 0
+  }
+ ],
+ "ablations": [
+  {
+   "id": "A1",
+   "dim": "接受门控（去门控）",
+   "off": "naive / olam / loft：错接受 5/5（loft 纯 VLM 0/5）；naive 场景 C 错误补丁 100（oracle）/ 45（VLM）/ 30（hybrid）",
+   "on": "gated / gated_fi：场景 C 错误补丁 0（v1）；gated_fi 错接受 0/5",
+   "takeaway": "门控杜绝场景 C 的不可干预误补丁，FI 进一步消除第三方阻挡的误接受",
+   "source": "runs.jsonl / runs-hybrid.jsonl"
+  },
+  {
+   "id": "A2",
+   "dim": "技能 ok 契约 + rm_confirm=2（v1 → v2）",
+   "off": "v1 gated oracle 错误补丁 5 个（rm_pre），场景 A 10/10 虚高；hybrid 场景 A 0/10",
+   "on": "v2 gated oracle 错误补丁 0，真实修复率 5/10；hybrid 场景 A 0/10 → 5/10",
+   "takeaway": "按声明 add 判 ok + 跨回合确认前提删除，是真实感知自修复成立的关键",
+   "source": "runs.jsonl / runs-hybrid.jsonl / runs-v2.jsonl"
+  },
+  {
+   "id": "A3",
+   "dim": "反事实一致性检查（gated → gated_fi）",
+   "off": "v1 gated oracle 错接受 5/5",
+   "on": "v1 gated_fi oracle / hybrid 错接受均 0/5（0 补丁）",
+   "takeaway": "FI 以修复延迟为代价换取零误接受（保守性边界）",
+   "source": "runs.jsonl / runs-hybrid.jsonl / runs-v2.jsonl"
+  },
+  {
+   "id": "A4",
+   "dim": "混合几何/本体感知（纯 VLM → hybrid）",
+   "off": "纯 VLM：词表外目标原子无法确认，正确发明 0/5，场景 A 修复 0/10",
+   "on": "hybrid：正确发明 5/5（v1），v2 场景 A 修复 5/10（追平 oracle）",
+   "takeaway": "几何/严格原子应由点云与本体感觉补齐，而非继续堆 VLM 训练",
+   "source": "runs.jsonl / runs-hybrid.jsonl / runs-v2.jsonl"
+  },
+  {
+   "id": "A5",
+   "dim": "感知 LoRA 微调（冻结 4B → 4B LoRA）",
+   "off": "冻结 4B：留出集判错 460/5681 (8.10%)；闭环 ep0(A) no_plan，已完成 2/5 种子 0/12",
+   "on": "4B LoRA：判错 61/5681 (1.07%)，错误降低 7.5×；ep0(A) 5/5 在 6 步内成功",
+   "takeaway": "~1% 谓词精度是物理闭环自修复的可用门槛",
+   "source": "perception-ablation.json / runs-base4b.jsonl / runs-v3-k1.jsonl"
+  },
+  {
+   "id": "A6",
+   "dim": "区域条件级守卫 in_sweep（无守卫 → 有守卫）",
+   "off": "G1 swap 进化 KB 1172 步多余绕行；G2 K1 gated 错接受 5/5、错误 invent 5 个（K0 错接受 5/5）",
+   "on": "G1 swap 进化 KB 515 步（与先验一致）；G2 K1 gated 错接受 0/5、错误补丁 0 个",
+   "takeaway": "消除物品级谓词的位置盲区，避免过度泛化与错误归因",
+   "source": "transfer-g1.json / transfer-g1-guard.json / runs-g2-k1.jsonl / runs-g2-final-k1.jsonl"
+  },
+  {
+   "id": "A7",
+   "dim": "同状态连续失败上界 noise_streak（v2 → v3）",
+   "off": "v2：同状态曾成功即无限原地重试，单回合空转至 40 步预算",
+   "on": "v3：达到 m_fail 上界即重新诊断/报 unexplained 停机，0 错误补丁",
+   "takeaway": "将执行器物理波动与模型缺口区分开，避免重试风暴",
+   "source": "runs-v2.jsonl / runs-v3-k1.jsonl"
+  },
+  {
+   "id": "A8",
+   "dim": "双执行器路由与早停（纯规则 → π0.5+规则）",
+   "off": "纯规则 5/10（抽屉放碗 0/5）",
+   "on": "路由 7/10（抽屉放碗 2/5）；v2 早停放盘子 840 → 697 步",
+   "takeaway": "π0.5 与规则执行器在线互补；早停降低 VLA 步数开销",
+   "source": "route-g3.json / route-g3-v2.json"
+  },
+  {
+   "id": "A9",
+   "dim": "端到端零样本 VLA 下界（纯 π0.5 → 进化 KB + 规则）",
+   "off": "零样本纯 π0.5（禁止规则接管）：场景 A 0/10（300 步诊断 open_q 0→0）",
+   "on": "进化 KB + 规则执行器：新同族任务 5/5",
+   "takeaway": "当前阶段符号规划 + 规则兜底是稳定下限，VLA 适合作为互补执行器",
+   "source": "vla-only-scenA.json / evolve-check.json"
+  },
+  {
+   "id": "A10",
+   "dim": "局部代码修复（35B 微操作白名单）与墙钟超时",
+   "off": "无修复 + 无超时：慢速重试任务（平均 1000–5700 步）可磨至成功，但病态回合曾卡死 50 分钟",
+   "on": "35B 微操作修复 1/74；240s 墙钟超时降至 138/400；同种子改 1500 步预算恢复原策略达 303/400 (75.8%)",
+   "takeaway": "微操作修复对接触硬约束收益有限；防卡死应改用控制步预算 + 看门狗，而非固定墙钟秒数",
+   "source": "libero-leaderboard-v2-repair-*/runs.jsonl"
+  },
+  {
+   "id": "A11",
+   "dim": "物理闭环宏自动归纳（无宏 / 宏+逐步契约 / 黑盒宏）",
+   "off": "纯原语规划（evolved_kb）：orig / task / swap 全部 5/5（15/15），平均 310.9 步",
+   "on": "自动归纳 4 步宏 m5_4：task/swap 10/10，但 orig（抽屉开挡碗）仅 1/5（两宏臂均 11/15，平均 495.5 步）；另修复 compose() 丢弃 hand_free 前件导致的非法绑定（修复前 0/15）",
+   "takeaway": "固定宏无法表达依赖中间世界状态的碰撞前提（in_sweep），子任务层宏必须保留原语回退",
+   "source": "runs-macro-phy.json"
+  },
+  {
+   "id": "A12",
+   "dim": "点云区域观测 `_in_box` → `_under`（与物理层 / LIBERO 对齐）",
+   "off": "薄 site 上表面被当作高度上限，已放正物体误判为 F/U 反复重放：同协议四轴 300 步内 429/800 (53.6%)；调试集碗放灶台平均 1500 步、推盘到灶前 309 步",
+   "on": "同协议四轴 300 步内 569/800 (71.1%)，成功率 671/800 (83.9%) / 合规 781/800；调试集碗放灶台 203 步、推盘 159 步、0 步数触顶",
+   "takeaway": "点云几何观测必须与物理层谓词语义严格一致；修复后 300 步内完成率与吞吐同步大幅提升",
+   "source": "efficiency-dev/task/ + libero-leaderboard-v{5,6}-*/runs.jsonl"
+  }
+ ],
+ "perception": [
+  {
+   "model": "qwen35-4b",
+   "finetuned": false,
+   "wrong_atoms": 460,
+   "total_atoms": 5681,
+   "err_pct": 8.0972,
+   "parse_fail": 0,
+   "closed_loop": "runs-base4b.jsonl（gated hybrid，租机到期前完成 2/5 种子：0/12 成功、0 补丁；ep0(A) 分别于 26 / 12 步 no_plan）"
+  },
+  {
+   "model": "qwen35-4b-v6sm",
+   "finetuned": true,
+   "wrong_atoms": 61,
+   "total_atoms": 5681,
+   "err_pct": 1.0738,
+   "parse_fail": 0,
+   "closed_loop": "runs-v3-k1.jsonl / runs-v2.jsonl (ep0(A) 5/5 success in 6 steps; 5/5 seeds invented open_blocks; scene A ep1-2 repair 5/10)"
+  },
+  {
+   "model": "qwen35-4b-v6sm-s1",
+   "finetuned": true,
+   "wrong_atoms": 60,
+   "total_atoms": 5681,
+   "err_pct": 1.0562,
+   "parse_fail": 0,
+   "closed_loop": "held-out only (physical loop used s0)"
+  }
+ ],
+ "pending": [
+  "InEntry 入口契约从真实执行样本自动拟合：接口已接，无样本时不拦截（U）。",
+  "Spatial 双碗/小物体（cookies/ramekin）SAM3 提示词标定：调试集 100 回合 30% 成功、94% 触发感知回退。"
+ ],
+ "excluded_batches": [
+  "runs-g2-guard-k0.jsonl / runs-g2-guard-k1.jsonl（14:41 vLLM OOM 空观测污染，已由 runs-g2-final-k1.jsonl 替代）"
+ ]
+}

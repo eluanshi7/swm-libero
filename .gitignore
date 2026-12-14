@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+.venv/
+build/
+*.egg-info/
+results/official_goal/runs.jsonl
