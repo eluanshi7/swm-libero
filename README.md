@@ -34,6 +34,8 @@ SWM restricts vision-language models (VLMs) to **perception compilation** and **
 | Online cost | **$0 API** · **0 online LLM calls** · ~0.08 s CPU symbolic re-planning |
 
 > **Modality & scope note:** SWM uses **RGB-D point clouds** (simulator depth + SAM3 segmentation) and proprioception, whereas the VLA baselines above use RGB only. Of the 33 fallback episodes (1.65%, mostly on the slippery cream cheese), 21 succeeded (63.6%) — lower than the clean subset. `Goal (Env)` is an optional fifth axis not pre-packaged in the official HF dataset; the full LIBERO-Pro `Total` spans 4 suites × 5 axes (10,000 episodes), while this release reports the complete published Goal suite.
+>
+> **Metric notes:** Zero wrong patches is verified on the oracle-gated self-repair ablations (M2 / M6: scene-C wrong patches = 0). In the archived `results/official_goal/*_summary.json` files, `wrong_patches: 86` counts online repair patches that had no symbolic oracle label (`correct=None` in physical evaluation; reported as `unlabeled_patches` in the current `libero_leaderboard.py`). The ~0.08 s CPU planning figure is from the Fast Downward symbolic-domain benchmark (§10.5).
 
 ### Mechanism & Ablation Highlights (see `results/tables.md`)
 
