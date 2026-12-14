@@ -2,7 +2,7 @@
 
 **Object Foundation / 物演之原 (Evogenesis)** — reproducible research code for *Knowledge-Guided Hierarchical Neuro-Symbolic World Model for Robot Manipulation* (manuscript in preparation for IROS 2027).
 
-SWM restricts vision-language models (VLMs) to **perception compilation** and **offline knowledge proposal**. Online decisions are made by a **hierarchical symbolic planner** (Task-level PDDL / partial-order search → Subtask-level vertical-contract macros → Action-level Pre/Eff operators) guarded by **three-valued contract gates (T / U / F)**. Execution is routed to deterministic geometric skills (`RuleExecutor`) or a frozen VLA (`π0.5`). Experience is distilled **offline** into a versioned four-layer knowledge bundle (`libero-kg v1.0`, Schema 1.0) — zero strategy fine-tuning and zero online LLM calls at runtime.
+SWM restricts vision-language models (VLMs) to **perception compilation** and **offline knowledge proposal**. Online decisions are made by a **hierarchical symbolic planner** (Task-level PDDL / partial-order search → Subtask-level vertical-contract macros → Action-level Pre/Eff operators) guarded by **three-valued contract gates (T / U / F)**. Execution is routed to deterministic geometric skills (`RuleExecutor`) or a frozen VLA (`π0.5`). Experience is distilled **offline** into a versioned four-layer knowledge bundle (`libero-kg v1.1`, Schema 1.0) — zero strategy fine-tuning and zero online LLM calls at runtime.
 
 ## LIBERO-Pro Goal Results (Official Protocol)
 

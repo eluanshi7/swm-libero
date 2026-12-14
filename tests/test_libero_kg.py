@@ -50,7 +50,7 @@ class LiberoKgTest(unittest.TestCase):
         self.assertEqual(diagnose_failure({}), "D7_persistent_model_gap")
 
     def test_v02_distilled_experiment_knowledge(self):
-        self.assertEqual(self.kg["name"], "swm-libero-ontology-v1.0")
+        self.assertEqual(self.kg["name"], "swm-libero-ontology-v1.1")
         rule_ids = {r["id"] for r in self.kg["libero_rules"]}
         for rid in ("L9_thin_site_under_semantics", "L10_strict_turnoff_contact_sweep",
                     "L11_place_cache_invalidation", "L12_macro_resource_precondition", "L14_dynamic_item_vocabulary"):
@@ -61,6 +61,22 @@ class LiberoKgTest(unittest.TestCase):
         self.assertEqual(self.kg["skill_recipes"]["SWM_LIBERO_KNOB_OFF_SWEEP"]["value"], "1.2")
         self.assertGreaterEqual(len(self.kg["negative_results"]), 4)
         self.assertIn("gpu_sweet_spot", self.kg["compute_scheduling"])
+
+    def test_v11_official_goal_distillation(self):
+        tasks = self.kg["tasks_and_eval"]["goal_tasks"]
+        total = sum(sum(t["official_goal_50init"].values()) for t in tasks.values())
+        self.assertEqual(total, 1659)
+        self.assertEqual(tasks["task:put_the_bowl_on_the_plate"]["verification_status"], "certified")
+        rack = tasks["task:put_the_wine_bottle_on_the_rack"]
+        self.assertEqual(rack["official_goal_50init"]["task"], 0)
+        self.assertIn("distilled_note", rack)
+        self.assertEqual(diagnose_failure({"clean_geometry_contact_fail": True}),
+                         "D12_clean_geometry_contact_placement_gap")
+        cand = self.kg["contracts"]["candidate_recipes"]["recipe:wine_rack_tilted_lay"]
+        self.assertEqual(cand["verification_status"], "draft")
+        self.assertFalse(cand["active_by_default"])
+        run = self.kg["tasks_and_eval"]["evaluation_runs"]["eval:libero-pro-goal-official-2000-20261214"]
+        self.assertEqual(run["fallback_episodes"], 33)
 
 
 if __name__ == "__main__":

@@ -135,6 +135,27 @@ LIBERO_RULES = [
      "verified_by": "swm/spatial_ground.py / tests/test_spatial_ground.py / libero-spatial-dev"},
 ]
 
+OFFICIAL_GOAL_50INIT = {
+    "open_the_middle_drawer_of_the_cabinet": {"task": 50, "swap": 48, "object": 50, "lan": 50},
+    "open_the_top_drawer_and_put_the_bowl_inside": {"task": 34, "swap": 40, "object": 29, "lan": 46},
+    "push_the_plate_to_the_front_of_the_stove": {"task": 50, "swap": 29, "object": 37, "lan": 38},
+    "put_the_bowl_on_the_plate": {"task": 50, "swap": 50, "object": 50, "lan": 50},
+    "put_the_bowl_on_the_stove": {"task": 50, "swap": 49, "object": 50, "lan": 50},
+    "put_the_bowl_on_top_of_the_cabinet": {"task": 50, "swap": 50, "object": 50, "lan": 50},
+    "put_the_cream_cheese_in_the_bowl": {"task": 50, "swap": 15, "object": 49, "lan": 49},
+    "put_the_wine_bottle_on_the_rack": {"task": 0, "swap": 15, "object": 8, "lan": 4},
+    "put_the_wine_bottle_on_top_of_the_cabinet": {"task": 49, "swap": 50, "object": 49, "lan": 49},
+    "turn_on_the_stove": {"task": 50, "swap": 24, "object": 49, "lan": 49},
+}
+
+TASK_DISTILLED_NOTES = {
+    "put_the_wine_bottle_on_the_rack": "Obj/Lan 几何零回退 50/50 但成功仅 8/50、4/50（Task 0/50）：竖直插槽倾倒，斜搁板应躺放卡下沿挡边（见 D12）",
+    "put_the_cream_cheese_in_the_bowl": "Task/Obj/Lan 49–50/50，但 Swap 仅 15/50：位置交换后碗沿空间关系变化叠加奶酪打滑，反复重试触顶",
+    "turn_on_the_stove": "Task 50/50 满分（严格关灶台接触扭转有效）；Swap 24/50：开方向摩擦滞后/打滑，需腕部近看握把并过转复查",
+    "push_the_plate_to_the_front_of_the_stove": "Task 50/50；Swap 29/50：位置交换后推盘路径与阻挡关系变化导致步数触顶",
+    "open_the_top_drawer_and_put_the_bowl_inside": "四轴 29–46/50：开抽屉+抓碗+入屉长链路步数开销大，需斜向搬运与入口契约提效",
+}
+
 GOAL_TASKS_10 = {
     "open_the_middle_drawer_of_the_cabinet": [("open", "middle_drawer")],
     "push_the_plate_to_the_front_of_the_stove": [("at", "plate", "stove_front")],
@@ -216,11 +237,19 @@ FAILURE_DIAGNOSIS = [
      "diagnosis": "基础设施：SAM3 服务未限制 PyTorch/OpenMP 线程导致上下文切换抖动与连接积压",
      "action": "sam3_hf_server 显式 torch.set_num_threads(1) + SIGUSR1 栈巡检 + 滚动重启 systemd 服务",
      "anti_pattern": "盲目增加 worker 并发或把服务排队误判为策略/世界模型退化"},
+    {"id": "D12_clean_geometry_contact_placement_gap", "category": "contact_noise",
+     "symptom": "SAM3 点云几何零回退（clean_seg 50/50），但放置反复倾倒或 Swap 后步数耗尽",
+     "discriminating_observation": "geom_fallbacks 为空且 clean_seg=True，但 place 后目标谓词持续为 F/U；官方 2,000 回合中酒瓶上酒架 Obj/Lan 合规 50/50 而成功仅 8/50、4/50；Swap 触顶 228 次（占全部触顶 47%）",
+     "diagnosis": "瓶颈在原子技能的接触放置方式与物理结构不匹配（酒架为斜搁板需躺放卡挡边而非竖直插槽），或 Swap 后目标空间关系变化引发重试风暴，而非感知或规划缺口",
+     "action": "停止盲目符号重搜索；切换放置模式（斜搁板躺放 / 防倾覆捏取），或按三层架构将精细接触路由给底层 VLA；Swap 旋钮采用腕部近看 + 1.3 rad 过转复查",
+     "anti_pattern": "在几何观测完全可靠时仍反复重放同一竖直插入轨迹，或把接触失败误判为感知/世界模型缺口"},
 ]
 
 
 def diagnose_failure(flags: dict) -> str:
     """Ordered symbolic triage: perception U -> contact/entry/scope -> world-model repair."""
+    if flags.get("clean_geometry_contact_fail"):
+        return "D12_clean_geometry_contact_placement_gap"
     if flags.get("sam3_stall"):
         return "D11_sam3_server_thread_exhaustion"
     if flags.get("thin_site_ceiling"):
@@ -407,9 +436,17 @@ def _build_layers(predicates: dict, rules: List[dict]) -> dict:
             "task_id": task,
             "goal_atoms": [list(g) for g in goals],
             "channel": "manual_prior",
-            "verification_status": "heldout_verified",
+            "verification_status": (
+                "certified" if min(OFFICIAL_GOAL_50INIT[task].values()) >= 48 else "heldout_verified"
+            ),
             "scope": ["sim:libero-goal", "sim:libero-pro"],
-            "evidence_refs": ["libero-goal-vlm-orig-30.json 10/10", "v6 四轴 800 回合 83.88%"],
+            "evidence_refs": [
+                "libero-goal-vlm-orig-30.json 10/10",
+                "v6 四轴 800 回合 83.88%",
+                "official-goal-2000 (init 0-49, 300-step cap)",
+            ],
+            "official_goal_50init": OFFICIAL_GOAL_50INIT[task],
+            **({"distilled_note": TASK_DISTILLED_NOTES[task]} if task in TASK_DISTILLED_NOTES else {}),
         }
         for task, goals in GOAL_TASKS_10.items()
     }
@@ -422,6 +459,24 @@ def _build_layers(predicates: dict, rules: List[dict]) -> dict:
         },
         "contracts": {
             "skill_recipes": typed_recipes,
+            "candidate_recipes": {
+                "recipe:wine_rack_tilted_lay": {
+                    "description": "斜搁板酒架放置：RANSAC 拟合 15°–55° 倾斜搁板，侧抓瓶颈后放躺，瓶底卡在下沿挡边（edge + 0.045*u + (rb+0.003)*n），而非竖直插入窄槽",
+                    "channel": "manual_prior",
+                    "verification_status": "draft",
+                    "scope": ["sim:libero-pro/goal_task", "sim:libero-pro/goal_object", "sim:libero-pro/goal_lan"],
+                    "evidence_refs": ["official-goal-2000 D12 audit", "external_code_audit:K9D-v2 vrack.py"],
+                    "active_by_default": False,
+                },
+                "recipe:knob_wrist_close_look_verify": {
+                    "description": "灶台旋钮：腕部相机近看完整握把，捏紧后旋转 1.3 rad 压过接触滞后，松手复查握把转角 >0.55 rad，不足则加深 4 mm 重捏",
+                    "channel": "manual_prior",
+                    "verification_status": "draft",
+                    "scope": ["sim:libero-pro/goal_swap"],
+                    "evidence_refs": ["official-goal-2000 swap turn_on 24/50", "external_code_audit:K9D-v2 vfixtures.py"],
+                    "active_by_default": False,
+                },
+            },
             "resource_invariants": [
                 "hand_free must be preserved when composing macros over pick_on/place_on",
                 "strict closure (closed_strict / device_off_strict) is required by LIBERO BDDL checkers",
@@ -452,6 +507,22 @@ def _build_layers(predicates: dict, rules: List[dict]) -> dict:
                 "zero_gt_fallback_required": True,
                 "evidence_refs": ["DESIGN §18.39", "libero-leaderboard-official-goal-*"],
             },
+            "evaluation_runs": {
+                "eval:libero-pro-goal-official-2000-20261214": {
+                    "channel": "embodied_distilled",
+                    "verification_status": "heldout_verified",
+                    "scope": ["sim:libero-pro/goal"],
+                    "evidence_refs": ["DESIGN §18.41", "DESIGN §18.42", "libero-leaderboard-official-goal-*"],
+                    "modality": "rgbd_pointcloud_sam3",
+                    "success": {"task": "433/500 (86.6%)", "swap": "370/500 (74.0%)",
+                                "object": "421/500 (84.2%)", "lan": "435/500 (87.0%)",
+                                "total": "1659/2000 (83.0%)", "four_cell_mean": "82.95%"},
+                    "clean_compliance": "1967/2000 (98.4%); clean-subset success 1638/1967 (83.27%); strict lower bound 81.9%",
+                    "seed_audit": {"heldout_init_0_29": "994/1200 (82.83%)", "tuned_init_30_49": "665/800 (83.12%)"},
+                    "fallback_episodes": 33,
+                    "failure_breakdown": {"step_budget": 240, "no_plan": 75, "episode_timeout": 23, "other": 3},
+                },
+            },
         },
     }
 
@@ -465,7 +536,7 @@ def build_kg() -> dict:
                   if p in PREDICATE_GROUNDING}
     layers = _build_layers(predicates, rules)
     return {
-        "name": "swm-libero-ontology-v1.0",
+        "name": "swm-libero-ontology-v1.1",
         "schema_version": SCHEMA_VERSION,
         "kg_tier": "domain_pack",
         "extends": "robot-kg",

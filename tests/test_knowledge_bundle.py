@@ -12,7 +12,7 @@ class KnowledgeBundleTest(unittest.TestCase):
         cls.bundle = build_kg()
 
     def test_dual_channels_present(self):
-        self.assertEqual(self.bundle["name"], "swm-libero-ontology-v1.0")
+        self.assertEqual(self.bundle["name"], "swm-libero-ontology-v1.1")
         self.assertIn("manual_prior", self.bundle["channels"])
         self.assertIn("embodied_distilled", self.bundle["channels"])
         ch = {r["id"]: r["channel"] for r in self.bundle["libero_rules"]}
